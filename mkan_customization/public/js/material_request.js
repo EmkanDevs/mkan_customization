@@ -7,6 +7,10 @@ const department_required_rows = new Map();
 
 frappe.ui.form.on("Material Request", {
 	setup(frm) {
+		// Hide completed projects from the Project dropdowns (header and item rows).
+		const exclude_completed_projects = () => ({ filters: { status: ["!=", "Completed"] } });
+		frm.set_query("custom_project", exclude_completed_projects);
+		frm.set_query("project", "items", exclude_completed_projects);
 		frm.set_query("department", "items", (doc, cdt, cdn) => {
 			const row = locals[cdt][cdn];
 			const project_name = DEPT_MANDATORY_PROJECTS.includes(row.project)
