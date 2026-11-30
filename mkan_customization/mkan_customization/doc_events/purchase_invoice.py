@@ -246,7 +246,8 @@ def update_direct_purchase_invoice_ordered_qty(doc):
 		update_ordered_qty_from_purchase_invoice(blanket_order)
 
 
-@frappe.whitelist()
+# REVIEW FIX (security): nothing calls this from a screen or script; not callable from the browser.
+# @frappe.whitelist()
 def repair_direct_purchase_invoice_blanket_order_links(purchase_invoice):
 	doc = frappe.get_doc("Purchase Invoice", purchase_invoice)
 	update_direct_purchase_invoice_ordered_qty(doc)

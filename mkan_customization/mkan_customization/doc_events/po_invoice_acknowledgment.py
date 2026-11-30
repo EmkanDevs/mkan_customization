@@ -20,7 +20,8 @@ def validate(doc, method):
             sentence = "The below Purchase Order data is repeated in these PO Invoice Acknowldegement: " + all_po_invoices
             frappe.throw(sentence)
 
-@frappe.whitelist()
+# REVIEW FIX (security): nothing calls this from a screen or script; not callable from the browser.
+# @frappe.whitelist()
 def get_allowed_roles():
     try:
         settings = frappe.get_single("Accounting Settings")
@@ -32,7 +33,8 @@ def get_allowed_roles():
     except Exception:
         return []
         
-@frappe.whitelist()
+# REVIEW FIX (security): nothing calls this from a screen or script; not callable from the browser.
+# @frappe.whitelist()
 def lock_document(doctype, docname):
     doc = frappe.get_doc(doctype, docname)
     for row in doc.po_acknowledgement:

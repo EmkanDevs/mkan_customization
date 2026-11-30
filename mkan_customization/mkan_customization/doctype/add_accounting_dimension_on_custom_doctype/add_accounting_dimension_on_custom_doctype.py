@@ -1005,6 +1005,8 @@ def _remove_dimension_fields_for_target(target_dt, fieldnames):
 
 @frappe.whitelist()
 def add_dimensions_for_custom_doctypes(doctypes=None, doctype_configs=None):
+    # REVIEW FIX (security): only users who can open the "Add Accounting Dimension On Custom Doctype" form (same people who see its buttons).
+    frappe.has_permission("Add Accounting Dimension On Custom Doctype", "read", throw=True)
     """
     Reads doctypes from the single doctype
     'Add Accounting Dimension On Custom Doctype'.
@@ -1176,6 +1178,8 @@ def _get_accounting_dimension_fieldnames():
 
 @frappe.whitelist()
 def remove_dimensions_for_custom_doctypes(doctypes=None, doctype_configs=None):
+    # REVIEW FIX (security): only users who can open the "Add Accounting Dimension On Custom Doctype" form (same people who see its buttons).
+    frappe.has_permission("Add Accounting Dimension On Custom Doctype", "read", throw=True)
     """
     Removes accounting dimension custom fields from configured doctypes.
 

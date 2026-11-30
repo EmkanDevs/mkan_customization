@@ -60,6 +60,8 @@ def make_purchase_receipt_from_multiple_mr(material_requests, supplier):
         
     items = []
     for mr in material_requests:
+        # REVIEW FIX (security): only Material Requests the user may read (the picker shows only those).
+        frappe.has_permission("Material Request", "read", doc=mr, throw=True)
         mr_items = get_material_request_items(mr, supplier)
         items.extend(mr_items)
         

@@ -177,6 +177,8 @@ def upload_timesheet(file_url, date=None, timesheet_date=None):
 
     # Get file details and path
     file_doc = frappe.get_doc("File", {"file_url": file_url})
+    # REVIEW FIX (security): only files the user may read (the uploader owns the file they just uploaded).
+    file_doc.check_permission("read")
     file_path = file_doc.get_full_path()
 
     # 1. ROBUST FILE READING

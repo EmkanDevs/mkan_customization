@@ -41,6 +41,9 @@ def set_work_progress_report(invoice_name, work_progress_report):
 	if not invoice_name or not work_progress_report:
 		frappe.throw("Both invoice name and work progress report are required.")
 
+	# REVIEW FIX (security): only users who can open this memo (called from its form).
+	frappe.get_doc("Invoice released Memo", invoice_name).check_permission("read")
+
 	# Direct DB update, bypassing standard validation
 	frappe.db.set_value(
 		"Invoice released Memo",     

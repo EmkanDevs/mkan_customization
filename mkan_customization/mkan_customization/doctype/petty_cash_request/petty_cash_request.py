@@ -126,6 +126,9 @@ def fetch_purchaseorder_and_expenseclaim_details(petty_cash_request):
 
 @frappe.whitelist()
 def set_petty_cash(data, purchase_receipts):
+    # REVIEW FIX (security): only users who can open this Petty Cash Request (called from its form).
+    frappe.get_doc("Petty Cash Request", data).check_permission("read")
+
     if isinstance(purchase_receipts, str):
         import json
         purchase_receipts = json.loads(purchase_receipts)
@@ -137,6 +140,11 @@ def set_petty_cash(data, purchase_receipts):
             
 @frappe.whitelist()
 def clear_petty_cash_request(purchase_receipt):
+    # REVIEW FIX (security): only users who can open the Petty Cash Request this receipt is linked to.
+    linked_request = frappe.db.get_value("Purchase Receipt", purchase_receipt, "petty_cash_request")
+    if linked_request:
+        frappe.get_doc("Petty Cash Request", linked_request).check_permission("read")
+
     try:
         # frappe.throw(str(purchase_receipt))
         frappe.db.set_value("Purchase Receipt", purchase_receipt, "petty_cash_request", "")
