@@ -24,8 +24,6 @@ from erpnext.assets.doctype.asset_activity.asset_activity import add_asset_activ
 from erpnext.assets.doctype.asset_depreciation_schedule.asset_depreciation_schedule import (
 	get_asset_depr_schedule_doc,
 	get_asset_depr_schedule_name,
-	get_temp_asset_depr_schedule_doc,
-	make_new_active_asset_depr_schedules_and_cancel_current_ones,
 )
 
 from erpnext.assets.doctype.asset.depreciation import (
@@ -152,8 +150,6 @@ def _make_depreciation_entry(
 				asset,
 				date,
 				d,
-				sch_start_idx,
-				sch_end_idx,
 				depreciation_cost_center,
 				depreciation_series,
 				credit_account,
@@ -176,17 +172,14 @@ def _make_journal_entry_for_depreciation(
 	asset,
 	date,
 	depr_schedule,
-	sch_start_idx,
-	sch_end_idx,
 	depreciation_cost_center,
 	depreciation_series,
 	credit_account,
 	debit_account,
 	accounting_dimensions,
 ):
-	if not (sch_start_idx and sch_end_idx) and not (
-		not depr_schedule.journal_entry and getdate(depr_schedule.schedule_date) <= getdate(date)
-	):
+	# v16 signature (matches erpnext.assets.doctype.asset.depreciation._make_journal_entry_for_depreciation)
+	if depr_schedule.journal_entry or getdate(depr_schedule.schedule_date) > getdate(date):
 		return
 
 	je = frappe.new_doc("Journal Entry")
@@ -258,12 +251,9 @@ def _make_journal_entry_for_depreciation(
 		# ───────────────────────────────────────────────────────────────────────
 
 		if should_submit:
+			# v16: Journal Entry on_submit updates value_after_depreciation and the
+			# schedule link itself, so no manual deduction here (it would double count).
 			je.submit()
-			asset.reload()
-			idx = cint(asset_depr_schedule_doc.finance_book_id)
-			row = asset.get("finance_books")[idx - 1]
-			row.value_after_depreciation -= depr_schedule.depreciation_amount
-			row.db_update()
 
 def get_depreciable_asset_depr_schedules_data(date):
 	a = frappe.qb.DocType("Asset")
