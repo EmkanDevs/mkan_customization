@@ -51,7 +51,8 @@ class KpiDetailsTable {
 
 	row_html(r) {
 		const e = this.esc;
-		const status = `<span class="kpi-pill ${r.status === "Cancelled" ? "kpi-pill-red" : "kpi-pill-green"}">${__(r.status)}</span>`;
+		const pill = { Cancelled: "kpi-pill-red", Draft: "kpi-pill-amber" }[r.status] || "kpi-pill-green";
+		const status = `<span class="kpi-pill ${pill}">${__(r.status)}</span>`;
 		return `<tr>
 			<td><a class="kpi-doc" data-doctype="${e(r.doctype)}" data-name="${e(r.name)}">${e(r.name)}</a></td>
 			<td>${moment(r.date).format("DD MMM YYYY")}</td>

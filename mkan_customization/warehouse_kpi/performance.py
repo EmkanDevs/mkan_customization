@@ -23,7 +23,7 @@ TYPE_COLUMNS = {
 }
 # Counted per ELR row, so the number can exceed the document count. Drill shows the documents.
 ROW_COLUMNS = {"assets": "assets", "light_equipment": "light"}
-OTHER_COLUMNS = ("transactions", "cancelled", "corrections", "amended")
+OTHER_COLUMNS = ("transactions", "drafts", "cancelled", "corrections", "amended")
 
 
 class Performance:
@@ -39,9 +39,13 @@ class Performance:
 		scores = self._latest_scores(page)
 		work = self._group(self.m.work, "user")
 		cancelled = self._group(self.m.cancelled, "user")
+		drafts = self._group(self.m.drafts, "user")
 		corrections = self._group(self.m.corrections, "original_owner")
 		amended = self._group(self.m.amended, "user")
-		rows = [self._row(u, names, scores, work[u.lower()], cancelled[u.lower()], corrections[u.lower()], amended[u.lower()]) for u in page]
+		rows = [
+			self._row(u, names, scores, work[u.lower()], drafts[u.lower()], cancelled[u.lower()], corrections[u.lower()], amended[u.lower()])
+			for u in page
+		]
 		rows.sort(key=lambda r: (r["storekeeper_name"] or "").lower())
 		return {"total": len(self.users), "rows": rows}
 
@@ -50,6 +54,7 @@ class Performance:
 		user_lower = (user or "").lower()
 		lists = {
 			"transactions": (self.m.work, "user"),
+			"drafts": (self.m.drafts, "user"),
 			"cancelled": (self.m.cancelled, "user"),
 			"corrections": (self.m.corrections, "original_owner"),
 			"amended": (self.m.amended, "user"),
@@ -64,13 +69,14 @@ class Performance:
 			frappe.throw("Unknown column.")
 		return [r for r in self.m.work if (r.get("user") or "").lower() == user_lower and r["type"] == wanted]
 
-	def _row(self, user, names, scores, work, cancelled, corrections, amended):
+	def _row(self, user, names, scores, work, drafts, cancelled, corrections, amended):
 		row = {
 			"storekeeper": user,
 			"storekeeper_name": names.get(user) or user,
 			"warehouses": self._places(work),
 			"transactions": len(work),
 			"lines": sum(r["lines"] for r in work),
+			"drafts": len(drafts),
 			"cancelled": len(cancelled),
 			"corrections": len(corrections),
 			"amended": len(amended),

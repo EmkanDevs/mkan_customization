@@ -14,7 +14,7 @@ from mkan_customization.warehouse_kpi.txn_types import (
 	classify_stock_entry,
 )
 
-STATUS_DOCSTATUS = {"Submitted": [1], "Cancelled": [2], "Submitted + Cancelled": [1, 2]}
+STATUS_DOCSTATUS = {"Submitted": [1], "Cancelled": [2], "Submitted + Cancelled": [1, 2], "Draft": [0]}
 
 
 def load_activity(ctx):
@@ -274,7 +274,7 @@ class MaterialRequestIssuedSource(MaterialRequestSource):
 	"""
 
 	def docstatuses(self, q):
-		return [1] if 1 in q.docstatuses else [0]  # [0] returns nothing for Cancelled-only
+		return [1] if 1 in q.docstatuses else [0]  # [0] returns nothing for Cancelled-only and Draft-only
 
 	def add_extra_conditions(self, q, conds, params):
 		conds.append("t.docstatus = 1")

@@ -36,6 +36,8 @@ class KpiDashboard {
 	}
 
 	render(data) {
+		this.mode = data.mode;
+		this.render_banner(data.mode);
 		this.render_cards(data.totals);
 		this.render_type_bars(data);
 		this.render_equipment(data.equipment);
@@ -45,7 +47,18 @@ class KpiDashboard {
 		this.render_accuracy(data.totals);
 	}
 
+	// Draft and Cancelled filters switch the whole dashboard to those documents.
+	render_banner(mode) {
+		const text = {
+			Draft: "Showing draft documents. They are not counted in evaluation scores.",
+			Cancelled: "Showing cancelled documents. They are not counted in evaluation scores.",
+		}[mode];
+		this.$root.toggleClass("kpi-mode-draft", mode === "Draft").toggleClass("kpi-mode-cancelled", mode === "Cancelled");
+		this.$root.find(".kpi-mode-banner").toggle(!!text).text(text ? __(text) : "");
+	}
+
 	render_cards(totals) {
+		const basis = { Draft: "Draft documents", Cancelled: "Cancelled documents" }[this.mode];
 		const html = KPI_CARDS.map(([title, key, sub, drill, colour]) => {
 			const value = totals[key] ?? totals.by_type[key] ?? 0;
 			return `
@@ -91,7 +104,7 @@ class KpiDashboard {
 		new frappe.Chart(el, {
 			type: "line",
 			height: 260,
-			colors: ["#2563eb", "#0d9488"],
+			colors: this.mode === "Draft" ? ["#d97706", "#fbbf24"] : this.mode === "Cancelled" ? ["#dc2626", "#f87171"] : ["#2563eb", "#0d9488"],
 			// Ticks only on the x axis, so only the horizontal grid lines show.
 			axisOptions: { xIsSeries: true, xAxisMode: "tick", yAxisMode: "span" },
 			// Dots only while the range is short enough to keep them readable.
@@ -130,6 +143,7 @@ class KpiDashboard {
 			["Corrections", "Own documents later amended", totals.corrections, "special:corrections"],
 			["Amended by user", "Amendments this user made", totals.amended, "special:amended"],
 			["Cancelled documents", "Not counted as work", totals.cancelled, "status:Cancelled"],
+			["Draft documents", "Not yet submitted", totals.drafts, "status:Draft"],
 		];
 		const html = items.map(([title, sub, n, drill]) => `
 			<div class="kpi-acc" data-drill="${drill}">

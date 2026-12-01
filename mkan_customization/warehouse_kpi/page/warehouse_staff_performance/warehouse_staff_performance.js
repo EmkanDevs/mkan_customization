@@ -23,6 +23,7 @@ const KPI_TABS = [
 const KPI_DRILL_LABELS = {
 	work: "All submitted transactions",
 	"status:Cancelled": "Cancelled documents",
+	"status:Draft": "Draft documents",
 	"special:corrections": "Corrections",
 	"special:amended": "Amended by user",
 	"special:opening": "Opening entries",

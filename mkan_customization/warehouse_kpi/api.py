@@ -130,7 +130,7 @@ def _load(filters):
 	_check_access()
 	ctx = scope.resolve(filters)
 	query, rows = load_activity(ctx)
-	return ctx, Metrics(rows, query.users)
+	return ctx, Metrics(rows, query.users, ctx["filters"].get("status"))
 
 
 def _check_access():

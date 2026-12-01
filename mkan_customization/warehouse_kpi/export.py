@@ -7,7 +7,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from mkan_customization.warehouse_kpi import differences, evaluations, scope
-from mkan_customization.warehouse_kpi.metrics import Metrics, _full_names, _qty_text, _type_label
+from mkan_customization.warehouse_kpi.metrics import Metrics, _full_names, _qty_text, _type_label, status_label
 from mkan_customization.warehouse_kpi.performance import Performance
 from mkan_customization.warehouse_kpi.sources import load_activity
 from mkan_customization.warehouse_kpi.txn_types import ISSUED_TYPES, RECEIVED_TYPES, TRANSFERRED_TYPES
@@ -20,7 +20,7 @@ SUMMARY_COLUMNS = [
 	("material_issues", "Material Issues"), ("supplier_returns", "Supplier Returns"), ("transfers", "Transfers"),
 	("stock_adjustments", "Stock Adjustments"), ("mr_created", "MR Created"), ("mr_issued", "MR Issued"),
 	("equipment_logs", "Equipment Logs"), ("assets", "Assets"), ("light_equipment", "Light Equipment"),
-	("cancelled", "Cancelled"), ("corrections", "Corrections"), ("amended", "Amended By User"),
+	("drafts", "Draft"), ("cancelled", "Cancelled"), ("corrections", "Corrections"), ("amended", "Amended By User"),
 ]
 
 
@@ -92,7 +92,7 @@ def _transaction_row(r, names):
 	original = r["original_owner"]
 	return [
 		r["name"], r["doctype"], _type_label(r), r["stock_entry_type"], r["date"], names.get(r["user"]) or r["user"],
-		source, ", ".join(r["targets"]), "Cancelled" if r["docstatus"] == 2 else "Submitted", r["lines"],
+		source, ", ".join(r["targets"]), status_label(r["docstatus"]), r["lines"],
 		_qty_text(r["txn_uom_qty"]), _qty_text(r["stock_uom_qty"]), r["mr_type"], r["ref"], r["amended_from"],
 		(names.get(original) or original) if original else None,
 	]

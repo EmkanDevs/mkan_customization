@@ -7,7 +7,7 @@ const KPI_PERF_COLUMNS = [
 	["material_issues", "Material Issues"], ["supplier_returns", "Supplier Returns"], ["transfers", "Transfers"],
 	["stock_adjustments", "Stock Adjustments"], ["mr_created", "MR Created"], ["mr_issued", "MR Issued"],
 	["equipment_logs", "Equipment Logs"], ["assets", "Assets"], ["light_equipment", "Light Equipment"],
-	["cancelled", "Cancelled"], ["corrections", "Corrections"],
+	["drafts", "Draft"], ["cancelled", "Cancelled"], ["corrections", "Corrections"],
 	["amended", "Amended By User"],
 ];
 

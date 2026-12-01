@@ -713,3 +713,9 @@ body[data-route="warehouse-staff-performance"] .page-head .title-text {
 	.kpi-box-title { font-size: 17px; }
 	.kpi-stat-value { font-size: 26px; }
 }
+
+.kpi-mode-banner {
+	margin-bottom: 12px; padding: 8px 12px; border-radius: 8px; font-weight: 600;
+	background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;
+}
+.kpi-mode-cancelled .kpi-mode-banner { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
