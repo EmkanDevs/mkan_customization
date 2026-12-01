@@ -199,9 +199,32 @@ frappe.listview_settings['Timesheet'] = {
                                 // -------------------------------------------------
                                 // SHOW ERRORS
                                 // -------------------------------------------------
-                                if (res.skipped.length > 0) {
+                                let warnings = res.warnings || [];
 
+                                if (warnings.length > 0) {
                                     msg += `
+                                        <hr>
+                                        <div style="font-weight: 600; margin-bottom: 10px;">
+                                            Warnings (created with 0 hours)
+                                        </div>
+                                        <div style="
+                                            max-height: 200px;
+                                            overflow-y: auto;
+                                            background: #fffaf0;
+                                            border: 1px solid #ffe2b3;
+                                            padding: 12px;
+                                            border-radius: 8px;
+                                            font-size: 12px;
+                                            line-height: 1.7;
+                                        ">
+                                            ${warnings.map(w => frappe.utils.escape_html(w)).join('<br>')}
+                                        </div>
+                                    `;
+                                }
+
+                                if (res.skipped.length > 0 || warnings.length > 0) {
+
+                                    if (res.skipped.length > 0) msg += `
                                         <hr>
 
                                         <div style="

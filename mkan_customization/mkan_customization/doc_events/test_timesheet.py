@@ -3,6 +3,7 @@ import unittest
 from datetime import date
 import pandas as pd
 import frappe
+from frappe.utils import flt
 from mkan_customization.mkan_customization.doc_events.timesheet import (
 	download_timesheet_template,
 	mass_submit_timesheets,
@@ -111,6 +112,9 @@ class TestTimesheetUpload(unittest.TestCase):
 			self.assertEqual(str(ts.end_date), test_date)
 			self.assertEqual(str(ts.time_logs[0].from_time.date()), test_date)
 			self.assertEqual(str(ts.time_logs[0].to_time.date()), test_date)
+			# Working / OT hours come from the Excel "Normal" / "OT" columns, not In / Out Time
+			self.assertEqual(flt(ts.time_logs[0].working_hours), 8)
+			self.assertEqual(flt(ts.time_logs[0].ot_hrs), 1)
 		finally:
 			if "ts_name" in locals():
 				frappe.delete_doc("Timesheet", ts_name, force=1, ignore_permissions=True)
