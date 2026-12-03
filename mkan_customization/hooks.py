@@ -175,7 +175,10 @@ doc_events = {
         "validate": "mkan_customization.mkan_customization.doc_events.project.fix_null_costing",
     },
     "Purchase Order":{
-        "validate":"mkan_customization.mkan_customization.doc_events.purchase_order.after_insert",
+        "validate": [
+            "mkan_customization.mkan_customization.doc_events.purchase_order.after_insert",
+            "mkan_customization.mkan_customization.doc_events.additional_discount.set_percentage_from_discount_amount",
+        ],
         # "on_update": "mkan_customization.mkan_customization.doctype.po_amendment_log.po_amendment_log.on_purchase_order_change",
         # "on_submit": "mkan_customization.mkan_customization.doctype.po_amendment_log.po_amendment_log.on_purchase_order_change",
         # "on_cancel": "mkan_customization.mkan_customization.doctype.po_amendment_log.po_amendment_log.on_purchase_order_change",

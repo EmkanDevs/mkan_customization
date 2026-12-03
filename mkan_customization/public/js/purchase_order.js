@@ -247,3 +247,40 @@ async function render_rate_mismatch_warning(frm) {
         </div>
     `);
 }
+
+// Additional discount: when the user types an amount, store it as a percentage
+// (9 decimals), so partial Purchase Receipts and Invoices take their share by value.
+frappe.ui.form.on("Purchase Order", {
+    discount_amount(frm) {
+        if (frm.via_discount_percentage || frm.setting_discount_percentage) return;
+        if (!flt(frm.doc.discount_amount) || !frm.doc.apply_discount_on) return;
+
+        // Run after ERPNext's own handler, which resets the percentage to 0.
+        frm.setting_discount_percentage = true;
+        setTimeout(() => set_percentage_from_discount_amount(frm), 0);
+    },
+});
+
+function set_percentage_from_discount_amount(frm) {
+    const discount_amount = flt(frm.doc.discount_amount);
+    const base = get_total_before_discount(frm);
+
+    if (!base) {
+        frm.doc.discount_amount = discount_amount;
+        frm.cscript.calculate_taxes_and_totals();
+        frm.setting_discount_percentage = false;
+        return;
+    }
+
+    frm.set_value("additional_discount_percentage", flt((discount_amount * 100) / base, 9))
+        .finally(() => {
+            frm.setting_discount_percentage = false;
+        });
+}
+
+function get_total_before_discount(frm) {
+    frm.doc.discount_amount = 0;
+    frm.doc.additional_discount_percentage = 0;
+    frm.cscript.calculate_taxes_and_totals();
+    return flt(frm.doc[frappe.model.scrub(frm.doc.apply_discount_on)]);
+}
