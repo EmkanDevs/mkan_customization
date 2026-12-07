@@ -64,7 +64,7 @@ class KpiFilters {
 		});
 		add("status", {
 			fieldtype: "Select", label: __("Transaction Status"),
-			options: ["Submitted + Cancelled", "Submitted", "Cancelled", "Draft"],
+			options: ["Submitted + Cancelled", "Submitted", "Cancelled", "Draft", "Withdrawn"],
 		});
 	}
 

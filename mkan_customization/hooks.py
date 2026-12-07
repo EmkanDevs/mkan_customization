@@ -194,7 +194,8 @@ doc_events = {
             "mkan_customization.mkan_customization.doc_events.project_dimension_validation.validate",
         ],
         "on_cancel":"mkan_customization.mkan_customization.doc_events.purchase_receipt.on_cancel",
-        "after_insert":"mkan_customization.mkan_customization.doc_events.purchase_receipt.after_insert"
+        "after_insert":"mkan_customization.mkan_customization.doc_events.purchase_receipt.after_insert",
+        "before_submit": "mkan_customization.warehouse_kpi.withdrawn.prevent_submit_if_withdrawn",
     },
     "Expense Claim":{
         "validate":"mkan_customization.mkan_customization.doc_events.expense_claim.validate",
@@ -298,6 +299,7 @@ doc_events = {
     },
     "Stock Entry": {
         "validate": "mkan_customization.mkan_customization.doc_events.stock_entry.validate",
+        "before_submit": "mkan_customization.warehouse_kpi.withdrawn.prevent_submit_if_withdrawn",
     },
     
 }

@@ -24,6 +24,7 @@ const KPI_DRILL_LABELS = {
 	work: "All submitted transactions",
 	"status:Cancelled": "Cancelled documents",
 	"status:Draft": "Draft documents",
+	"status:Withdrawn": "Withdrawn documents",
 	"special:corrections": "Corrections",
 	"special:amended": "Amended by user",
 	"special:opening": "Opening entries",

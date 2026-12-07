@@ -14,7 +14,13 @@ from mkan_customization.warehouse_kpi.txn_types import (
 	classify_stock_entry,
 )
 
-STATUS_DOCSTATUS = {"Submitted": [1], "Cancelled": [2], "Submitted + Cancelled": [1, 2], "Draft": [0]}
+STATUS_DOCSTATUS = {
+	"Submitted": [1],
+	"Cancelled": [2],
+	"Submitted + Cancelled": [1, 2],
+	"Draft": [0],
+	"Withdrawn": [0],
+}
 
 
 def load_activity(ctx):
@@ -38,7 +44,8 @@ class ActivityQuery:
 		self.warehouse = f.get("warehouse")
 		self.location = f.get("location")
 		self.allowed_warehouses = ctx["allowed_warehouses"]
-		self.docstatuses = STATUS_DOCSTATUS.get(f.get("status") or "Submitted + Cancelled")
+		self.status = f.get("status") or "Submitted + Cancelled"
+		self.docstatuses = STATUS_DOCSTATUS.get(self.status)
 		if self.docstatuses is None:
 			frappe.throw("Invalid status filter.")
 		self.users = self._resolve_users(f.get("storekeeper"), ctx["allowed_users"])
@@ -78,6 +85,7 @@ class DocSource:
 	extra_join = ""
 	credits_amendments = True
 	is_stock_doc = True
+	supports_withdrawn = False
 
 	def fetch(self, q):
 		if not self.applies(q) or not q.users:
@@ -86,6 +94,8 @@ class DocSource:
 		return self.merge(frappe.db.sql(sql, params, as_dict=True))
 
 	def applies(self, q):
+		if q.status == "Withdrawn" and not self.supports_withdrawn:
+			return False
 		if q.location:
 			return not self.is_stock_doc
 		if q.warehouse:
@@ -128,8 +138,17 @@ class DocSource:
 		]
 		self._add_company(q, conds, params)
 		self._add_place(q, conds, params)
+		self._add_withdrawn_condition(q, conds)
 		self.add_extra_conditions(q, conds, params)
 		return conds, params
+
+	def _add_withdrawn_condition(self, q, conds):
+		if not self.supports_withdrawn:
+			return
+		if q.status == "Withdrawn":
+			conds.append("t.docstatus = 0 AND IFNULL(t.custom_is_withdrawn, 0) = 1")
+		elif q.status == "Draft":
+			conds.append("IFNULL(t.custom_is_withdrawn, 0) = 0")
 
 	def docstatuses(self, q):
 		return q.docstatuses
@@ -176,6 +195,7 @@ class DocSource:
 			"mr_type": r.get("mr_type"),
 			"stock_entry_type": r.get("stock_entry_type"),
 			"ref": r.get("ref"),
+			"is_withdrawn": bool(r.get("is_withdrawn")),
 		}
 		row["type"] = self.classify(r)
 		return row
@@ -207,6 +227,7 @@ class DocSource:
 
 class StockEntrySource(DocSource):
 	doctype, child = "Stock Entry", "Stock Entry Detail"
+	supports_withdrawn = True
 	warehouse_sql = "IF(t.purpose = 'Material Receipt', c.t_warehouse, c.s_warehouse)"
 	stock_qty_sql, stock_uom_sql = "c.transfer_qty", "c.stock_uom"
 	txn_qty_sql, txn_uom_sql = "c.qty", "c.uom"
@@ -216,6 +237,7 @@ class StockEntrySource(DocSource):
 		"t.is_opening AS is_opening",
 		"t.custom_petty_cash AS petty_cash",
 		"t.custom_return_material_ref_doc AS ref",
+		"IFNULL(t.custom_is_withdrawn, 0) AS is_withdrawn",
 	)
 
 	def add_extra_conditions(self, q, conds, params):
@@ -228,9 +250,10 @@ class StockEntrySource(DocSource):
 
 class PurchaseReceiptSource(DocSource):
 	doctype, child = "Purchase Receipt", "Purchase Receipt Item"
+	supports_withdrawn = True
 	stock_qty_sql, stock_uom_sql = "c.stock_qty", "c.stock_uom"
 	txn_qty_sql, txn_uom_sql = "c.qty", "c.uom"
-	extras = ("t.is_return AS is_return",)
+	extras = ("t.is_return AS is_return", "IFNULL(t.custom_is_withdrawn, 0) AS is_withdrawn")
 
 	def classify(self, r):
 		return "Supplier Return" if r.is_return else "Purchase Receipt"

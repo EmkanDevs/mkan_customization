@@ -27,15 +27,24 @@ class Metrics:
 		self.rows = [r for r in rows if (r.get("user") or "").lower() in users_lower]
 		self.work = [r for r in counted if r["docstatus"] == 1 and (r.get("user") or "").lower() in users_lower]
 		self.cancelled = [r for r in counted if r["docstatus"] == 2 and (r.get("user") or "").lower() in users_lower]
-		self.drafts = [r for r in counted if r["docstatus"] == 0 and (r.get("user") or "").lower() in users_lower]
+		self.drafts = [
+			r for r in counted
+			if r["docstatus"] == 0 and not r.get("is_withdrawn") and (r.get("user") or "").lower() in users_lower
+		]
+		self.withdrawn = [
+			r for r in counted
+			if r["docstatus"] == 0 and r.get("is_withdrawn") and (r.get("user") or "").lower() in users_lower
+		]
 		self.opening = [r for r in self.rows if r["type"] == OPENING and r["docstatus"] == 1]
 		self.corrections = [
 			r for r in counted if r["docstatus"] == 1 and r["amended_from"] and (r.get("original_owner") or "").lower() in users_lower
 		]
 		self.amended = [r for r in self.work if r["amended_from"]]
-		# Dashboard basis: Draft or Cancelled filter shows those documents; scores always use `work`.
-		self.mode = status if status in ("Draft", "Cancelled") else None
-		self.basis = {"Draft": self.drafts, "Cancelled": self.cancelled}.get(self.mode, self.work)
+		# Dashboard basis: Draft, Cancelled, or Withdrawn filter shows those documents; scores always use `work`.
+		self.mode = status if status in ("Draft", "Cancelled", "Withdrawn") else None
+		self.basis = {"Draft": self.drafts, "Cancelled": self.cancelled, "Withdrawn": self.withdrawn}.get(
+			self.mode, self.work
+		)
 
 	def dashboard(self, from_date, to_date):
 		type_counts = Counter(r["type"] for r in self.basis)
@@ -47,6 +56,7 @@ class Metrics:
 				"by_type": {t: type_counts.get(t, 0) for t in ALL_TYPES},
 				"cancelled": len(self.cancelled),
 				"drafts": len(self.drafts),
+				"withdrawn": len(self.withdrawn),
 				"corrections": len(self.corrections),
 				"amended": len(self.amended),
 				"opening": len(self.opening),
@@ -113,7 +123,9 @@ class Metrics:
 		if kind == "work":
 			return self.basis
 		if kind == "status":
-			return self.drafts if rest == "Draft" else self.cancelled
+			return {"Draft": self.drafts, "Cancelled": self.cancelled, "Withdrawn": self.withdrawn}.get(
+				rest, self.cancelled
+			)
 		if kind == "special":
 			return {
 				"corrections": self.corrections,
@@ -143,14 +155,16 @@ def _serialize(r, names):
 		"user_name": names.get(r["user"]) or r["user"],
 		"type": _type_label(r),
 		"place": _place(r),
-		"status": status_label(r["docstatus"]),
+		"status": status_label(r["docstatus"], r.get("is_withdrawn")),
 		"lines": r["lines"],
 		"txn_qty": _qty_text(r["txn_uom_qty"]),
 		"stock_qty": _qty_text(r["stock_uom_qty"]),
 	}
 
 
-def status_label(docstatus):
+def status_label(docstatus, is_withdrawn=False):
+	if docstatus == 0 and is_withdrawn:
+		return "Withdrawn"
 	return DOCSTATUS_LABELS.get(docstatus, "Submitted")
 
 

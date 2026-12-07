@@ -47,13 +47,17 @@ class KpiDashboard {
 		this.render_accuracy(data.totals);
 	}
 
-	// Draft and Cancelled filters switch the whole dashboard to those documents.
+	// Draft, Cancelled, and Withdrawn filters switch the whole dashboard to those documents.
 	render_banner(mode) {
 		const text = {
 			Draft: "Showing draft documents. They are not counted in evaluation scores.",
 			Cancelled: "Showing cancelled documents. They are not counted in evaluation scores.",
+			Withdrawn: "Showing withdrawn documents. They are not counted in evaluation scores.",
 		}[mode];
-		this.$root.toggleClass("kpi-mode-draft", mode === "Draft").toggleClass("kpi-mode-cancelled", mode === "Cancelled");
+		this.$root
+			.toggleClass("kpi-mode-draft", mode === "Draft")
+			.toggleClass("kpi-mode-cancelled", mode === "Cancelled")
+			.toggleClass("kpi-mode-withdrawn", mode === "Withdrawn");
 		this.$root.find(".kpi-mode-banner").toggle(!!text).text(text ? __(text) : "");
 	}
 
@@ -104,7 +108,10 @@ class KpiDashboard {
 		new frappe.Chart(el, {
 			type: "line",
 			height: 260,
-			colors: this.mode === "Draft" ? ["#d97706", "#fbbf24"] : this.mode === "Cancelled" ? ["#dc2626", "#f87171"] : ["#2563eb", "#0d9488"],
+			colors: this.mode === "Draft" ? ["#d97706", "#fbbf24"]
+				: this.mode === "Cancelled" ? ["#dc2626", "#f87171"]
+				: this.mode === "Withdrawn" ? ["#64748b", "#94a3b8"]
+				: ["#2563eb", "#0d9488"],
 			// Ticks only on the x axis, so only the horizontal grid lines show.
 			axisOptions: { xIsSeries: true, xAxisMode: "tick", yAxisMode: "span" },
 			// Dots only while the range is short enough to keep them readable.
@@ -144,6 +151,7 @@ class KpiDashboard {
 			["Amended by user", "Amendments this user made", totals.amended, "special:amended"],
 			["Cancelled documents", "Not counted as work", totals.cancelled, "status:Cancelled"],
 			["Draft documents", "Not yet submitted", totals.drafts, "status:Draft"],
+			["Withdrawn documents", "Drafts marked withdrawn", totals.withdrawn, "status:Withdrawn"],
 		];
 		const html = items.map(([title, sub, n, drill]) => `
 			<div class="kpi-acc" data-drill="${drill}">

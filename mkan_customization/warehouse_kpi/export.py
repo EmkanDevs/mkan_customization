@@ -92,7 +92,7 @@ def _transaction_row(r, names):
 	original = r["original_owner"]
 	return [
 		r["name"], r["doctype"], _type_label(r), r["stock_entry_type"], r["date"], names.get(r["user"]) or r["user"],
-		source, ", ".join(r["targets"]), status_label(r["docstatus"]), r["lines"],
+		source, ", ".join(r["targets"]), status_label(r["docstatus"], r.get("is_withdrawn")), r["lines"],
 		_qty_text(r["txn_uom_qty"]), _qty_text(r["stock_uom_qty"]), r["mr_type"], r["ref"], r["amended_from"],
 		(names.get(original) or original) if original else None,
 	]
