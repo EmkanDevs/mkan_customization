@@ -155,6 +155,7 @@ has_permission = {
 
 override_doctype_class = {
 	"Expense Claim": "mkan_customization.mkan_customization.override.expense_claim.ExpenseClaim",
+	"Asset Movement": "mkan_customization.mkan_customization.override.asset_movement.AssetMovement",
 }
 
 # Document Events
@@ -175,6 +176,7 @@ doc_events = {
             "mkan_customization.mkan_customization.doc_events.project_dimension_validation.validate",
         ],
         "on_cancel":"mkan_customization.mkan_customization.doc_events.purchase_receipt.on_cancel",
+        "before_submit": "mkan_customization.warehouse_kpi.withdrawn.prevent_submit_if_withdrawn",
         # after_insert removed: the petty cash fields are now set in purchase_receipt.validate
         # "after_insert":"mkan_customization.mkan_customization.doc_events.purchase_receipt.after_insert"
     },
@@ -249,11 +251,31 @@ doc_events = {
     "Asset Movement" :{
         "validate": "mkan_customization.mkan_customization.doc_events.asset_movement.set_target_project",
         "on_submit": "mkan_customization.mkan_customization.doc_events.asset_movement.update_asset_project",
-        "on_cancel": "mkan_customization.mkan_customization.doc_events.asset_movement.update_asset_project",
+        "before_cancel": "mkan_customization.mkan_customization.doc_events.asset_movement.block_movement_cancel_if_driver_history_submitted",
+        "on_cancel": [
+            "mkan_customization.mkan_customization.doc_events.asset_movement.update_asset_project",
+            "mkan_customization.mkan_customization.doc_events.asset_movement.clear_assignment_link_on_cancel",
+        ],
+    },
+    "IT Asset Management": {
+        "validate": [
+            "mkan_customization.mkan_customization.doc_events.asset_movement.validate_locked_assignment_rows",
+            "mkan_customization.mkan_customization.doc_events.asset_movement.validate_single_new_assignment_row",
+        ],
+        "on_update": "mkan_customization.mkan_customization.doc_events.asset_movement.create_asset_movement",
+    },
+    "Driver History": {
+        "on_submit": "mkan_customization.mkan_customization.doc_events.asset_movement.create_asset_movement_on_submit",
+        "before_cancel": "mkan_customization.mkan_customization.doc_events.asset_movement.cancel_asset_movements",
+    },
+    "Equipment Log Register": {
+        "on_submit": "mkan_customization.mkan_customization.doc_events.asset_movement.create_equipment_log_movements",
+        "before_cancel": "mkan_customization.mkan_customization.doc_events.asset_movement.cancel_asset_movements",
     },
     
     "Stock Entry": {
         "validate": "mkan_customization.mkan_customization.doc_events.stock_entry.validate",
+        "before_submit": "mkan_customization.warehouse_kpi.withdrawn.prevent_submit_if_withdrawn",
     },
 
 }
@@ -298,7 +320,8 @@ override_whitelisted_methods = {
     "erpnext.stock.doctype.material_request.material_request.make_purchase_order":"mkan_customization.mkan_customization.override.purchase_order_mr.make_purchase_order",
     "erpnext.buying.doctype.supplier_quotation.supplier_quotation.make_purchase_order":"mkan_customization.mkan_customization.override.purchase_order_sq.make_purchase_order",
     "erpnext.stock.doctype.stock_entry.stock_entry.make_stock_in_entry":"mkan_customization.mkan_customization.override.stock_entry.make_stock_in_entry",
-    "erpnext.accounts.doctype.journal_entry.journal_entry.get_account_details_and_party_type": "mkan_customization.mkan_customization.override.journal_entry.get_account_details_and_party_type"
+    "erpnext.accounts.doctype.journal_entry.journal_entry.get_account_details_and_party_type": "mkan_customization.mkan_customization.override.journal_entry.get_account_details_and_party_type",
+    "erpnext.assets.doctype.asset.asset.make_asset_movement": "mkan_customization.mkan_customization.override.asset.make_asset_movement",
 }
 #
 # each overriding function accepts a `data` argument;
