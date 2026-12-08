@@ -280,19 +280,25 @@ class MaterialRequestSource(DocSource):
 
 
 class MaterialRequestIssuedSource(MaterialRequestSource):
-	"""Credited to the user of the latest 'Issued' state change (spec 4.5)."""
+	"""A request is issued once a submitted Material Issue Stock Entry is made against it.
+
+	Credit and date come from the latest such Stock Entry: the storekeeper who issued it.
+	"""
 
 	owner_sql = "iss.issued_by"
-	date_sql = "DATE(iss.issued_on)"
+	date_sql = "iss.issued_on"
 	credits_amendments = False
 	extra_join = """
 		JOIN (
-			SELECT sc.parent,
-				SUBSTRING_INDEX(GROUP_CONCAT(sc.owner ORDER BY sc.modification_time DESC, sc.idx DESC), ',', 1) AS issued_by,
-				MAX(sc.modification_time) AS issued_on
-			FROM `tabState Change Items` sc
-			WHERE sc.parenttype = 'Material Request' AND sc.workflow_state = 'Issued'
-			GROUP BY sc.parent
+			SELECT sed.material_request AS parent,
+				SUBSTRING_INDEX(GROUP_CONCAT(se.owner
+					ORDER BY se.posting_date DESC, se.posting_time DESC, se.name DESC), ',', 1) AS issued_by,
+				MAX(se.posting_date) AS issued_on
+			FROM `tabStock Entry Detail` sed
+			JOIN `tabStock Entry` se ON se.name = sed.parent
+			WHERE se.docstatus = 1 AND se.purpose = 'Material Issue'
+				AND IFNULL(sed.material_request, '') != ''
+			GROUP BY sed.material_request
 		) iss ON iss.parent = t.name
 	"""
 
