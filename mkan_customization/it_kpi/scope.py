@@ -13,9 +13,18 @@ from mkan_customization.it_kpi import company
 # Existing Support roles gate access to the page. Change them here only.
 STAFF_ROLE = "IT Support User"
 MANAGER_ROLE = "IT Support Manager"
-# Many users hold the roles above, so the IT team is taken from the Employee department.
+# The IT team is the staff role holders plus the Employee department (see `it_team`).
 IT_DEPARTMENT_LABELS = ("Information Technology", "IT")
 MAX_RANGE_DAYS = 366
+
+# The IT team is every user holding the staff role, plus active employees of an IT department.
+_TEAM_SQL = """
+	SELECT hr.parent FROM `tabHas Role` hr
+		WHERE hr.role = %(role)s AND hr.parenttype = 'User' AND hr.parent NOT IN ('Administrator', 'Guest')
+	UNION
+	SELECT e.user_id FROM `tabEmployee` e
+		WHERE e.status = 'Active' AND e.department IN %(departments)s AND IFNULL(e.user_id, '') != ''
+"""
 
 
 def it_departments():
@@ -33,15 +42,13 @@ def it_departments():
 
 @frappe.whitelist()
 def get_it_users_query(doctype, txt, searchfield, start, page_len, filters, as_dict=False):
-	"""Link query for the IT user filter: active IT department staff with a user."""
+	"""Link query for the IT user filter: the IT team (see `it_team`)."""
 	return frappe.db.sql(
-		"""
+		f"""
 		SELECT u.name, u.full_name
 		FROM `tabUser` u
-		INNER JOIN `tabEmployee` e ON e.user_id = u.name
-		WHERE e.status = 'Active'
-			AND e.department IN %(departments)s
-			AND u.enabled = 1
+		WHERE u.enabled = 1
+			AND u.name IN ({_TEAM_SQL})
 			AND (u.name LIKE %(txt)s OR u.full_name LIKE %(txt)s)
 		ORDER BY u.full_name ASC
 		LIMIT %(start)s, %(page_len)s
@@ -51,6 +58,7 @@ def get_it_users_query(doctype, txt, searchfield, start, page_len, filters, as_d
 			"start": start,
 			"page_len": page_len,
 			"departments": it_departments(),
+			"role": STAFF_ROLE,
 		},
 		as_dict=as_dict,
 	)
@@ -126,14 +134,11 @@ def _set_date_range(filters):
 
 
 def it_team():
+	"""Enabled users who hold the staff role, plus active IT department employees with a user."""
 	return frappe.db.sql_list(
-		"""
-		SELECT DISTINCT u.name
-		FROM `tabUser` u
-		INNER JOIN `tabEmployee` e ON e.user_id = u.name
-		WHERE e.status = 'Active'
-			AND e.department IN %(departments)s
-			AND u.enabled = 1
+		f"""
+		SELECT u.name FROM `tabUser` u
+		WHERE u.enabled = 1 AND u.name IN ({_TEAM_SQL})
 		""",
-		{"departments": it_departments()},
+		{"departments": it_departments(), "role": STAFF_ROLE},
 	)
