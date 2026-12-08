@@ -1,11 +1,12 @@
 // Filter bar. No Apply button: any change refreshes after a debounce.
 
 const IT_DEBOUNCE_MS = 400;
-const IT_COMPANY_SCOPES = ["CPC", "Non-CPC", "All"];
+const IT_COMPANY_SCOPES = ["All", "CPC", "Non-CPC"];
+const IT_DEFAULT_SCOPE = "All";
 
 class ItFilters {
 	// The lists read this to decide whether to show a Company column.
-	static company_scope = "CPC";
+	static company_scope = IT_DEFAULT_SCOPE;
 
 	constructor({ parent, on_change }) {
 		this.on_change = frappe.utils.debounce(on_change, IT_DEBOUNCE_MS);
@@ -77,7 +78,7 @@ class ItFilters {
 		const user = this.locked ? frappe.session.user : "";
 		return this.set_silently({
 			period: "This Month", from_date: "", to_date: "", it_user: user, project: "", location: "",
-			company_scope: "CPC", company: "",
+			company_scope: IT_DEFAULT_SCOPE, company: "",
 		})
 			.then(() => this.sync_ui());
 	}
@@ -95,7 +96,7 @@ class ItFilters {
 	sync_ui() {
 		const custom = this.value("period") === "Custom Range";
 		this.$root.find(".kpi-f-from, .kpi-f-to").toggle(custom);
-		const scope = this.value("company_scope") || "CPC";
+		const scope = this.value("company_scope") || IT_DEFAULT_SCOPE;
 		ItFilters.company_scope = scope;
 		this.$root.find(".kpi-f-company").toggle(scope === "Non-CPC");
 		if (scope === "Non-CPC") this.load_companies();
@@ -112,7 +113,7 @@ class ItFilters {
 			it_user: !!this.value("it_user") && !this.locked,
 			project: !!this.value("project"),
 			location: !!this.value("location"),
-			company_scope: this.value("company_scope") !== "CPC",
+			company_scope: this.value("company_scope") !== IT_DEFAULT_SCOPE,
 			company: !!this.value("company"),
 		};
 		Object.entries(active).forEach(([key, on]) => this.$root.find(`.kpi-f-${key}`).toggleClass("kpi-filter-active", on));
@@ -130,7 +131,7 @@ class ItFilters {
 		if (this.value("it_user") && !this.locked) chips.push(["it_user", `${__("IT User")}: ${this.value("it_user")}`]);
 		if (this.value("project")) chips.push(["project", `${__("Project")}: ${this.value("project")}`]);
 		if (this.value("location")) chips.push(["location", `${__("Location")}: ${this.value("location")}`]);
-		if (this.value("company_scope") !== "CPC") chips.push(["company_scope", `${__("Company")}: ${__(this.value("company_scope"))}`]);
+		if (this.value("company_scope") !== IT_DEFAULT_SCOPE) chips.push(["company_scope", `${__("Company")}: ${__(this.value("company_scope"))}`]);
 		if (this.value("company")) chips.push(["company", `${__("Non-CPC Company")}: ${this.value("company")}`]);
 		const html = chips.map(([key, label]) =>
 			`<span class="it-chip">${frappe.utils.escape_html(label)}<a class="it-chip-x" data-key="${key}" title="${__("Remove")}">&times;</a></span>`
@@ -141,7 +142,7 @@ class ItFilters {
 	clear_one(key) {
 		const cleared = {
 			period: { period: "This Month", from_date: "", to_date: "" },
-			company_scope: { company_scope: "CPC", company: "" },
+			company_scope: { company_scope: IT_DEFAULT_SCOPE, company: "" },
 		}[key] || { [key]: "" };
 		this.set_silently(cleared).then(() => {
 			this.sync_ui();
@@ -225,7 +226,7 @@ class ItFilters {
 			it_user: this.value("it_user") || null,
 			project: this.value("project") || null,
 			location: this.value("location") || null,
-			company_scope: this.value("company_scope") || "CPC",
+			company_scope: this.value("company_scope") || IT_DEFAULT_SCOPE,
 			company: this.value("company") || null,
 		};
 	}

@@ -16,9 +16,9 @@ OTHER = "Other / not specified"
 
 
 def normalise(filters):
-	"""Keep only a valid scope. A company only makes sense under Non-CPC."""
+	"""Keep only a valid scope, All by default. A company only makes sense under Non-CPC."""
 	scope = filters.get("company_scope")
-	filters.company_scope = scope if scope in SCOPES else CPC
+	filters.company_scope = scope if scope in SCOPES else ALL
 	company = str(filters.get("company") or "").strip()
 	filters.company = company if company and filters.company_scope == NON_CPC else None
 
@@ -29,7 +29,7 @@ def params(filters):
 
 def condition(expr, filters):
 	"""SQL that keeps the rows of the chosen scope. `expr` is the company expression of the rows."""
-	scope = filters.get("company_scope") or CPC
+	scope = filters.get("company_scope") or ALL
 	if scope == ALL:
 		return "1 = 1"
 	if scope == NON_CPC:
