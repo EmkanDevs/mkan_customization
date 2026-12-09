@@ -1,0 +1,44 @@
+/* Accounts Staff Performance page. The warehouse and IT styles are the base (see the main file), this only adds to them. */
+
+/* The red bar colour is not in the IT sheet: expense claims use it. */
+.kpi-bar-fill.it-fill-red { --it-accent: #dc2626; }
+
+/* Under each number of the Performance Report, the amount in small grey text. */
+.ac-sub { font-size: 11.5px; line-height: 1.2; white-space: nowrap; }
+
+/* A filter link in the Records title row. */
+.ac-clear { cursor: pointer; }
+
+/* Six document cards: three to a row on a normal screen, six on a wide one. */
+body[data-route="accounts-staff-performance"] .kpi-cards.ac-summary:has(> .kpi-stat:nth-child(6):last-child) {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (min-width: 1500px) {
+	body[data-route="accounts-staff-performance"] .kpi-cards.ac-summary:has(> .kpi-stat:nth-child(6):last-child) {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+	}
+}
+
+/* On a narrow screen the chart title holds three dropdowns. Let them wrap, and let the grid column shrink below its content. */
+.it-chart-box .kpi-box-title { flex-wrap: wrap; row-gap: 6px; }
+@media (max-width: 1100px) {
+	body[data-route="accounts-staff-performance"] .kpi-grid-2 { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Dark mode: the evaluation detail name and card values inherit black from the warehouse sheet. */
+[data-theme="dark"] body[data-route="accounts-staff-performance"] .kpi-eval-title,
+[data-theme="dark"] body[data-route="accounts-staff-performance"] .kpi-eval-card b,
+[data-theme="dark"] body[data-route="accounts-staff-performance"] .kpi-eval-head b,
+[data-theme="dark"] body[data-route="accounts-staff-performance"] .kpi-eval-remarks b {
+	color: var(--text-color) !important;
+}
+
+/* Four tabs do not fit on a phone. Let the tab row scroll sideways instead of widening the whole page. */
+body[data-route="accounts-staff-performance"] .kpi-tabs {
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: none;
+	max-width: 100%;
+}
+body[data-route="accounts-staff-performance"] .kpi-tabs::-webkit-scrollbar { display: none; }
+body[data-route="accounts-staff-performance"] .kpi-tab { flex: 0 0 auto; white-space: nowrap; }
