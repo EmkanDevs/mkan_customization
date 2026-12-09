@@ -5,6 +5,7 @@
 const AC_TREND_COLOURS = ["#2563eb", "#16a34a", "#7c3aed", "#0d9488", "#d97706", "#dc2626"];
 const AC_CHART_TYPES = [["line", "Line"], ["area", "Area"], ["bar", "Bars"], ["stacked", "Stacked bars"], ["donut", "Donut (totals)"], ["table", "Table"]];
 const AC_CHART_GROUPS = [["day", "By day"], ["week", "By week"], ["month", "By month"]];
+const AC_CARD_HINT = "Documents created by the team and posted in the period. Cancelled ones are not counted. The arrow is the change against the same number of days just before. Days to submit is the time from creation to the last save of submitted documents.";
 const AC_MEASURES = [["documents", "Documents"], ["amount", "Amount"]];
 
 class AcDashboard {
@@ -20,6 +21,7 @@ class AcDashboard {
 		this.$root = $(`
 			<div>
 				<div class="kpi-cards ac-summary"></div>
+				<div class="ac-compare-note text-muted"></div>
 				<div class="kpi-grid-2">
 					<div class="kpi-box"><div class="kpi-box-title">${__("Documents by Type")}</div><div class="it-type-bars"></div></div>
 					<div class="kpi-box it-chart-box">
@@ -78,21 +80,30 @@ class AcDashboard {
 		if (scroll) this.$root.find(".it-detail-head")[0].scrollIntoView({ behavior: "smooth", block: "start" });
 	}
 
-	render({ types, trend }) {
+	render({ types, trend, previous }) {
 		const by_key = Object.fromEntries(this.sources.map((s) => [s.key, s]));
-		this.render_cards(types, by_key);
+		this.render_cards(types, by_key, previous);
 		this.render_type_bars(types, by_key);
 		this.trend = trend;
 		this.sync_controls();
 		this.draw_trend();
 	}
 
-	// One card per document type: the count, with the amount under it.
-	render_cards(types, by_key) {
+	// One card per document type: the count, the amount under it, the change against the previous period,
+	// and the average days a submitted document took.
+	render_cards(types, by_key, previous) {
+		const fmt = (d) => moment(d).format("DD MMM YYYY");
+		const range = `${fmt(previous.from_date)} ${__("to")} ${fmt(previous.to_date)}`;
+		this.$root.find(".ac-compare-note").text(
+			`${__("Arrows compare with the same number of days just before: {0}.", [range])} ${__("Days to submit = creation to last save of submitted documents.")}`
+		);
 		this.$root.find(".ac-summary").html(types.map((t) => {
 			const s = by_key[t.key];
 			const sub = `${AcUi.money(t.amount, 0)} ${__(s.amount_label)}`;
-			return AcUi.stat(s.title, t.docs, sub, s.colour, { kind: t.key });
+			const tip = `${__("Previous period")} (${range}): ${t.prev_docs}`;
+			const days = t.avg_days == null ? "" : `<span class="ac-days" title="${__("Average days to submit")}">${t.avg_days} ${__("days to submit")}</span>`;
+			const extra = `<div class="ac-card-foot">${AcUi.change(t.docs, t.prev_docs, tip)}${days}${AcUi.hint(AC_CARD_HINT)}</div>`;
+			return AcUi.stat(s.title, t.docs, sub, s.colour, { kind: t.key }, "doc", extra);
 		}).join(""));
 	}
 

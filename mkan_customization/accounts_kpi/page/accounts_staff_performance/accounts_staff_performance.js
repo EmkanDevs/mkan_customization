@@ -105,7 +105,7 @@ class AcPage {
 
 	// Open the records behind a number: pick the user, switch to the Dashboard, then load it with the choice.
 	open_drill({ tab = "dashboard", kind, user, ...opts }) {
-		this.pending = tab === "dashboard" ? { tab, opts: { detail: kind, ...opts } } : { tab, opts };
+		this.pending = tab === "dashboard" ? { tab, opts: { detail: kind, ...opts } } : { tab, opts: { kind, ...opts } };
 		this.show_tab(tab, false);
 		if (user && user !== this.filters.value("accountant")) this.filters.pick_user(user);
 		else this.refresh();
@@ -165,6 +165,8 @@ class AcPage {
 		this.setup_sticky();
 		this.setup_count_up();
 		this.$body.on("click", ".it-empty-reset", () => this.filters.reset());
+		// A tooltip needs a mouse, so a tap on a "?" shows its text as an alert.
+		this.$body.on("click", ".ac-hint", (e) => frappe.show_alert({ message: $(e.currentTarget).attr("title"), indicator: "blue" }, 8));
 		this.$body.on("click", ".it-doc", (e) => {
 			const $a = $(e.currentTarget);
 			this.panel.open_document($a.data("doctype"), $a.data("name"));

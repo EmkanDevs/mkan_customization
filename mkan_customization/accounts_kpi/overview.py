@@ -1,7 +1,9 @@
 """Dashboard cards and trend, and the one-row-per-accountant table of the Performance Report tab."""
+import frappe
 from frappe.utils import add_days, date_diff
 
-from mkan_customization.accounts_kpi.documents import Documents
+from mkan_customization.accounts_kpi.attention import Attention
+from mkan_customization.accounts_kpi.documents import Documents, average_days
 from mkan_customization.accounts_kpi.evaluation_summary import EvaluationSummary
 from mkan_customization.accounts_kpi.scope import full_names, users_in_scope
 from mkan_customization.accounts_kpi.sources import SOURCES
@@ -14,9 +16,12 @@ class Overview:
 		self.documents = {s.key: Documents(ctx, s) for s in SOURCES}
 
 	def data(self):
+		previous = self._previous_ctx()
+		before = {s.key: Documents(previous, s).cards() for s in SOURCES}
 		return {
-			"types": [self._type(s) for s in SOURCES],
+			"types": [self._type(s, before[s.key]) for s in SOURCES],
 			"trend": self._trend(),
+			"previous": {"from_date": previous["filters"].from_date, "to_date": previous["filters"].to_date},
 		}
 
 	def staff_rows(self):
@@ -24,16 +29,30 @@ class Overview:
 		per_user = {key: docs.per_user() for key, docs in self.documents.items()}
 		names = full_names(self.users)
 		scores = EvaluationSummary(self.ctx).scores_by_user()
-		rows = [self._staff_row(user, names[user], per_user, scores.get(user)) for user in self.users]
+		issues = Attention(self.ctx).per_user()
+		rows = [self._staff_row(user, names[user], per_user, scores.get(user), issues.get(user, {})) for user in self.users]
 		return sorted(rows, key=lambda r: r["full_name"].lower())
 
-	def _type(self, source):
+	def _type(self, source, before):
 		cards = self.documents[source.key].cards()
-		return {"key": source.key, "docs": cards["docs"], "drafts": cards["drafts"], "amount": cards["amount"]}
+		return {
+			"key": source.key, "docs": cards["docs"], "drafts": cards["drafts"], "amount": cards["amount"],
+			"avg_days": cards["avg_days"], "prev_docs": before["docs"], "prev_amount": before["amount"],
+		}
+
+	def _previous_ctx(self):
+		"""The same number of days straight before the chosen period. The arrows on the cards compare with it."""
+		filters = frappe._dict(self.ctx["filters"])
+		span = date_diff(filters.to_date, filters.from_date) + 1
+		filters.to_date = str(add_days(filters.from_date, -1))
+		filters.from_date = str(add_days(filters.to_date, -(span - 1)))
+		return {**self.ctx, "filters": filters}
 
 	@staticmethod
-	def _staff_row(user, full_name, per_user, eval_score):
-		counts = {key: users.get(user, {"docs": 0, "drafts": 0, "amount": 0}) for key, users in per_user.items()}
+	def _staff_row(user, full_name, per_user, eval_score, issues):
+		empty = {"docs": 0, "drafts": 0, "amount": 0, "submitted": 0, "turn_seconds": 0}
+		counts = {key: users.get(user, empty) for key, users in per_user.items()}
+		submitted = sum(c["submitted"] for c in counts.values())
 		return {
 			"user": user,
 			"full_name": full_name,
@@ -41,6 +60,9 @@ class Overview:
 			"types": counts,
 			"total_docs": sum(c["docs"] for c in counts.values()),
 			"total_drafts": sum(c["drafts"] for c in counts.values()),
+			"cancelled": issues.get("cancelled", 0),
+			"no_project": issues.get("no_project", 0),
+			"avg_days": average_days(sum(c["turn_seconds"] for c in counts.values()), submitted),
 		}
 
 	def _trend(self):

@@ -47,13 +47,13 @@ class SheetWriter:
 		head = ["Accountant"]
 		for s in SOURCES:
 			head += [f"{s.title}", f"{s.title} {s.amount_label}"]
-		head += ["Total Documents", "Total Drafts", "Evaluation Score"]
+		head += ["Total Documents", "Total Drafts", "Cancelled", "No Project", "Avg Days to Submit", "Evaluation Score"]
 		data = []
 		for r in Overview(self.ctx).staff_rows():
 			row = [r["full_name"]]
 			for s in SOURCES:
 				row += [r["types"][s.key]["docs"], r["types"][s.key]["amount"]]
-			data.append([*row, r["total_docs"], r["total_drafts"], r["eval_score"]])
+			data.append([*row, r["total_docs"], r["total_drafts"], r["cancelled"], r["no_project"], r["avg_days"], r["eval_score"]])
 		self._sheet("Summary", head, data)
 
 	def documents(self, source):

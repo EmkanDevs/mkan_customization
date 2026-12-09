@@ -63,3 +63,28 @@ class EvaluationSummary:
 	def scores_by_user(self):
 		"""Map user id to their average score. Used by the dashboard table."""
 		return {r["user"]: r["avg_score"] for r in self.by_user()}
+
+	def history(self, per_user=12):
+		"""Every submitted evaluation of each person in scope, oldest first. The period filter does not apply:
+		a history is the point of looking back."""
+		rows = frappe.db.sql(
+			"""
+			SELECT e.name, e.accountant AS user, e.from_date, e.to_date, e.overall_score
+			FROM `tabAccounts Staff Evaluation` e
+			WHERE e.docstatus = 1 AND e.accountant IN %(users)s
+			ORDER BY e.to_date, e.from_date, e.name
+			""",
+			{"users": self.params["users"]},
+			as_dict=True,
+		)
+		names = full_names({r["user"] for r in rows})
+		people = {}
+		for r in rows:
+			person = people.setdefault(r["user"], {"user": r["user"], "full_name": names[r["user"]], "points": []})
+			person["points"].append({
+				"name": r["name"], "from_date": str(r["from_date"]), "to_date": str(r["to_date"]),
+				"score": round(float(r["overall_score"] or 0), 2),
+			})
+		for person in people.values():
+			person["points"] = person["points"][-per_user:]
+		return sorted(people.values(), key=lambda p: p["full_name"].lower())

@@ -29,7 +29,15 @@ class AcPerformance {
 	}
 
 	render(staff) {
-		const head = [["Accountant"], ...this.sources.map((s) => [s.title, true]), ["Total Documents", true], ["Drafts", true], ["Evaluation Score"]];
+		const head = [
+			["Accountant"], ...this.sources.map((s) => [s.title, true]),
+			["Total Documents", true, "Documents posted in the period, all six types. Cancelled ones are not counted."],
+			["Drafts", true, "Documents posted in the period that are not submitted yet."],
+			["Cancelled", true, "Documents posted in the period and then cancelled. Click to see them."],
+			["No Project", true, "Documents posted in the period with no project on them. Click to see them."],
+			["Avg Days to Submit", true, "Average time from creation to the last save of submitted documents. Frappe keeps no submit time, so a later edit makes it longer."],
+			["Evaluation Score", false, "Average of the submitted evaluations that overlap the period, out of 5."],
+		];
 		const body = staff.map((r) => this.row(r));
 		if (body.length > 1) body.push(this.total_row(staff));
 		this.$root.find(".it-staff").html(AcUi.table(head, body));
@@ -46,8 +54,15 @@ class AcPerformance {
 		return `<tr>
 			<td><a class="it-pick kpi-strong it-person" data-user="${AcUi.esc(r.user)}">${AcUi.avatar(r.full_name)}${AcUi.esc(r.full_name)}</a></td>
 			${cells}<td class="num"><b>${r.total_docs}</b></td><td class="num">${r.total_drafts || `<span class="text-muted">0</span>`}</td>
+			<td class="num">${this.issue(r, "cancelled")}</td><td class="num">${this.issue(r, "no_project")}</td>
+			<td class="num">${r.avg_days == null ? `<span class="text-muted">-</span>` : r.avg_days}</td>
 			<td><a class="it-drill" ${AcUi.drill_attr({ tab: "evaluations", user: r.user })}>${AcUi.score(r.eval_score)}</a></td>
 		</tr>`;
+	}
+
+	// A count of problem documents opens them in Needs Attention. Zero stays plain.
+	issue(r, kind) {
+		return r[kind] ? AcUi.link(r[kind], { tab: "attention", kind, user: r.user }) : `<span class="text-muted">0</span>`;
 	}
 
 	total_row(staff) {
@@ -57,6 +72,7 @@ class AcPerformance {
 			return `<td class="num">${sum((r) => r.types[s.key].docs)}<div class="ac-sub">${AcUi.money(amount, 0)}</div></td>`;
 		}).join("");
 		return `<tr class="kpi-total"><td>${__("Total")}</td>${cells}
-			<td class="num">${sum((r) => r.total_docs)}</td><td class="num">${sum((r) => r.total_drafts)}</td><td></td></tr>`;
+			<td class="num">${sum((r) => r.total_docs)}</td><td class="num">${sum((r) => r.total_drafts)}</td>
+			<td class="num">${sum((r) => r.cancelled)}</td><td class="num">${sum((r) => r.no_project)}</td><td></td><td></td></tr>`;
 	}
 }

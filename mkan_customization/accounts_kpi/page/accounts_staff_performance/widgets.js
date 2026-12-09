@@ -28,14 +28,24 @@ class AcUi {
 
 	// A summary card. `colour` is one of navy, blue, green, amber, purple, red, teal.
 	// `sub` is shown as it is, so the caller translates it. `drill` is optional: where a click should go.
-	static stat(title, value, sub, colour, drill, icon = "doc") {
+	static stat(title, value, sub, colour, drill, icon = "doc", extra = "") {
 		return `
 			<div class="kpi-stat kpi-${colour}" ${AcUi.drill_attr(drill)}>
 				<span class="it-card-icon">${AcUi.icon(icon)}</span>
 				<div class="kpi-stat-title">${AcUi.esc(__(title))}</div>
 				<div class="kpi-stat-value">${typeof value === "number" ? value.toLocaleString() : AcUi.esc(value)}</div>
-				<div class="kpi-stat-sub">${AcUi.esc(sub)}</div>
+				<div class="kpi-stat-sub">${AcUi.esc(sub)}</div>${extra}
 			</div>`;
+	}
+
+	// A small arrow against the previous period. Nothing to compare with shows no arrow.
+	static change(now, before, tip) {
+		if (!before && !now) return "";
+		if (!before) return `<span class="ac-change ac-new" title="${AcUi.esc(tip)}">${__("New")}</span>`;
+		const pct = Math.round(((now - before) / before) * 100);
+		const dir = pct > 0 ? "up" : pct < 0 ? "down" : "flat";
+		const mark = { up: "\u25B2", down: "\u25BC", flat: "=" }[dir];
+		return `<span class="ac-change ac-${dir}" title="${AcUi.esc(tip)}">${mark} ${Math.abs(pct)}%</span>`;
 	}
 
 	// Feather icons, drawn inline so nothing is downloaded.
@@ -129,8 +139,13 @@ class AcUi {
 
 	static table(head, body) {
 		if (!body.length) return AcUi.empty();
-		const th = head.map(([label, num]) => `<th class="${num ? "num" : ""}">${AcUi.esc(__(label))}</th>`).join("");
+		const th = head.map(([label, num, hint]) => `<th class="${num ? "num" : ""}">${AcUi.esc(__(label))}${AcUi.hint(hint)}</th>`).join("");
 		return `<table class="kpi-table"><thead><tr>${th}</tr></thead><tbody>${body.join("")}</tbody></table>`;
+	}
+
+	// A small "?" that explains a number. Hover shows it, a tap shows it as an alert (see the page).
+	static hint(text) {
+		return text ? ` <span class="ac-hint" tabindex="0" title="${AcUi.esc(__(text))}">?</span>` : "";
 	}
 
 	static pill(status) {

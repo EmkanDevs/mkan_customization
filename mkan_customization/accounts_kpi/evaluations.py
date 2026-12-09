@@ -55,7 +55,7 @@ def get_evaluation(name):
 
 def get_form_data():
 	"""Questions and default dates for the New Evaluation dialog."""
-	_require_evaluator()
+	require_evaluator()
 	today = nowdate()
 	return {
 		"questions": active_questions(),
@@ -65,7 +65,7 @@ def get_form_data():
 
 
 def save_evaluation(data, submit=0):
-	_require_evaluator()
+	require_evaluator()
 	data = frappe.parse_json(data)
 	doc = _load_or_new(data)
 	_apply(doc, data)
@@ -115,6 +115,6 @@ def _check_complete(doc):
 			frappe.throw(_("Please rate '{0}' before submitting.").format(row.question))
 
 
-def _require_evaluator():
+def require_evaluator():
 	if not {MANAGER_ROLE, "System Manager"} & set(frappe.get_roles()):
 		frappe.throw(_("Only accounts managers can evaluate."), frappe.PermissionError)

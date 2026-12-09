@@ -15,13 +15,14 @@ class AcEvaluationDialog {
 			title: this.doc ? __("Edit Accounts Staff Evaluation") : __("New Accounts Staff Evaluation"),
 			size: "large",
 			fields: [
-				{ fieldname: "accountant", fieldtype: "Link", options: "User", label: __("Accountant"), reqd: 1,
+				{ fieldname: "accountant", fieldtype: "Link", options: "User", label: __("Accountant"), reqd: 1, change: () => this.load_facts(),
 					get_query: () => ({ query: "mkan_customization.accounts_kpi.scope.get_team_users_query" }) },
 				{ fieldtype: "Column Break" },
-				{ fieldname: "from_date", fieldtype: "Date", label: __("From Date"), reqd: 1 },
+				{ fieldname: "from_date", fieldtype: "Date", label: __("From Date"), reqd: 1, change: () => this.load_facts() },
 				{ fieldtype: "Column Break" },
-				{ fieldname: "to_date", fieldtype: "Date", label: __("To Date"), reqd: 1 },
+				{ fieldname: "to_date", fieldtype: "Date", label: __("To Date"), reqd: 1, change: () => this.load_facts() },
 				{ fieldtype: "Section Break" },
+				{ fieldname: "facts_html", fieldtype: "HTML" },
 				{ fieldname: "ratings_html", fieldtype: "HTML" },
 				{ fieldname: "remarks", fieldtype: "Small Text", label: __("Manager Remarks (optional)") },
 			],
@@ -37,9 +38,37 @@ class AcEvaluationDialog {
 			remarks: this.doc?.remarks,
 		});
 		this.render_ratings();
+		this.load_facts();
 		this.dialog.$wrapper.find(".modal-title").after(`<span class="kpi-score-badge"></span>`);
 		this.update_score();
 		this.dialog.show();
+	}
+
+	// The person's numbers for the period, so the evaluator rates with the facts in view.
+	// Dates and the name change one after another, so wait a moment before asking.
+	load_facts() {
+		clearTimeout(this.facts_timer);
+		this.facts_timer = setTimeout(() => this.fetch_facts(), 300);
+	}
+
+	fetch_facts() {
+		const { accountant, from_date, to_date } = this.dialog.get_values(true) || {};
+		const box = this.dialog.get_field("facts_html").$wrapper;
+		if (!accountant || !from_date || !to_date || from_date > to_date) return box.empty();
+		const token = (this.facts_token = (this.facts_token || 0) + 1);
+		frappe.xcall(AC_API + "get_evaluation_facts", { accountant, from_date, to_date }).then((row) => {
+			if (token === this.facts_token) box.html(this.facts_html(row));
+		});
+	}
+
+	facts_html(r) {
+		if (!r) return "";
+		const item = (label, value) => `<div class="ac-fact"><b>${value}</b><span>${AcUi.esc(__(label))}</span></div>`;
+		const days = r.avg_days == null ? "-" : r.avg_days;
+		return `<div class="ac-facts">
+			${item("Documents", r.total_docs)}${item("Drafts", r.total_drafts)}${item("Cancelled", r.cancelled)}
+			${item("No Project", r.no_project)}${item("Avg Days to Submit", days)}
+		</div><div class="text-muted ac-facts-note">${__("Numbers for the chosen accountant and dates.")}</div>`;
 	}
 
 	render_ratings() {

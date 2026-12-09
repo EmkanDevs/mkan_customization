@@ -82,6 +82,22 @@ class Attention:
 		self._tidy(rows)
 		return rows
 
+	def per_user(self):
+		"""Map user id to their cancelled documents and documents without a project, as the tiles count them."""
+		rows = frappe.db.sql(
+			f"""
+			SELECT u.who AS user, u.kind, COUNT(*) AS n
+			FROM ({self._union(["cancelled", "no_project"])}) u
+			GROUP BY u.who, u.kind
+			""",
+			self.params,
+			as_dict=True,
+		)
+		out = {}
+		for r in rows:
+			out.setdefault(r["user"], {"cancelled": 0, "no_project": 0})[r["kind"]] = int(r["n"])
+		return out
+
 	def _tiles(self, group):
 		return [
 			{"kind": kind, "title": title, "sub": sub, "colour": colour, "count": self._count(kind)}

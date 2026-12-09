@@ -1,7 +1,8 @@
 // Filter bar. No Apply button: any change refreshes after a debounce.
 
 const AC_DEBOUNCE_MS = 400;
-const AC_PERIODS = ["Today", "This Week", "This Month", "This Quarter", "This Half Year", "This Year", "Custom Range"];
+const AC_PERIODS = ["Today", "Yesterday", "This Week", "Last Week", "This Month", "Last Month", "This Quarter", "Last Quarter",
+	"This Half Year", "This Year", "Last Year", "Custom Range"];
 
 class AcFilters {
 	constructor({ parent, on_change }) {
@@ -138,6 +139,8 @@ class AcFilters {
 		const today = frappe.datetime.get_today();
 		const period = this.value("period");
 		if (period === "Today") return { from_date: today, to_date: today };
+		const past = this.past_range(period, today);
+		if (past) return past;
 		if (period === "This Week") {
 			const monday = frappe.datetime.add_days(today, -((moment(today).day() + 6) % 7));
 			return { from_date: monday, to_date: today };
@@ -150,6 +153,24 @@ class AcFilters {
 			from_date: this.value("from_date") || today.slice(0, 8) + "01",
 			to_date: this.value("to_date") || today,
 		};
+	}
+
+	// Yesterday and the last full week, month, quarter or year.
+	past_range(period, today) {
+		const day = moment(today);
+		const whole = (unit) => ({
+			from_date: day.clone().subtract(1, unit).startOf(unit).format("YYYY-MM-DD"),
+			to_date: day.clone().subtract(1, unit).endOf(unit).format("YYYY-MM-DD"),
+		});
+		if (period === "Yesterday") {
+			const yesterday = frappe.datetime.add_days(today, -1);
+			return { from_date: yesterday, to_date: yesterday };
+		}
+		if (period === "Last Week") return whole("isoWeek");
+		if (period === "Last Month") return whole("month");
+		if (period === "Last Quarter") return whole("quarter");
+		if (period === "Last Year") return whole("year");
+		return null;
 	}
 
 	// Quarter, half year and year all run from their first day up to today.

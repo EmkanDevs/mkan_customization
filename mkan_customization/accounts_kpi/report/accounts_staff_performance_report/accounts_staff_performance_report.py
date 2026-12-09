@@ -23,6 +23,9 @@ def columns():
 		cols.append({"fieldname": f"{s.key}_amount", "label": f"{s.title} {s.amount_label}", "fieldtype": "Currency", "width": 160})
 	cols.append({"fieldname": "total_docs", "label": "Total Documents", "fieldtype": "Int", "width": 130})
 	cols.append({"fieldname": "total_drafts", "label": "Drafts", "fieldtype": "Int", "width": 90})
+	cols.append({"fieldname": "cancelled", "label": "Cancelled", "fieldtype": "Int", "width": 90})
+	cols.append({"fieldname": "no_project", "label": "No Project", "fieldtype": "Int", "width": 100})
+	cols.append({"fieldname": "avg_days", "label": "Avg Days to Submit", "fieldtype": "Float", "precision": 1, "width": 130})
 	cols.append({"fieldname": "eval_score", "label": "Evaluation Score", "fieldtype": "Float", "precision": 2, "width": 130})
 	return cols
 
@@ -33,7 +36,7 @@ def data(filters):
 
 
 def _flat(row):
-	out = {k: row[k] for k in ("user", "full_name", "total_docs", "total_drafts", "eval_score")}
+	out = {k: row[k] for k in ("user", "full_name", "total_docs", "total_drafts", "cancelled", "no_project", "avg_days", "eval_score")}
 	for key, counts in row["types"].items():
 		out[f"{key}_docs"] = counts["docs"]
 		out[f"{key}_amount"] = counts["amount"]

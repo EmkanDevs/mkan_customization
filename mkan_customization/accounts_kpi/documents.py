@@ -14,6 +14,10 @@ from mkan_customization.it_kpi import search as text_search
 
 IN_PERIOD = "x.posting_date BETWEEN %(from_date)s AND %(to_date)s"
 STATUS_SQL = {"all": "x.docstatus < 2", "submitted": "x.docstatus = 1", "draft": "x.docstatus = 0"}
+# Time from creation to the last save of a submitted document. Frappe keeps no submit time, so this is the closest
+# honest measure: a later edit of a submitted document moves it.
+TURN_SQL = "SUM(CASE WHEN x.docstatus = 1 THEN GREATEST(TIMESTAMPDIFF(SECOND, x.creation, x.modified), 0) END)"
+SECONDS_PER_DAY = 86400
 STATUS_NAME = {0: "Draft", 1: "Submitted", 2: "Cancelled"}
 MAX_GROUPS = 200
 
@@ -50,20 +54,21 @@ class Documents:
 		row = frappe.db.sql(
 			f"""
 			SELECT COUNT(*) AS docs, SUM(x.docstatus = 1) AS submitted, SUM(x.docstatus = 0) AS drafts,
-				SUM(x.amount) AS amount
+				SUM(x.amount) AS amount, {TURN_SQL} AS turn_seconds
 			FROM ({self.source.base}) x
 			WHERE {self.scope_sql()} AND {STATUS_SQL["all"]}
 			""",
 			self.params,
 			as_dict=True,
 		)[0]
-		return self._clean(row)
+		return self._with_days(self._clean(row))
 
 	def per_user(self):
 		"""Map user id to their documents, drafts and amount."""
 		rows = frappe.db.sql(
 			f"""
-			SELECT x.owner AS user, COUNT(*) AS docs, SUM(x.docstatus = 0) AS drafts, SUM(x.amount) AS amount
+			SELECT x.owner AS user, COUNT(*) AS docs, SUM(x.docstatus = 0) AS drafts, SUM(x.amount) AS amount,
+				SUM(x.docstatus = 1) AS submitted, {TURN_SQL} AS turn_seconds
 			FROM ({self.source.base}) x
 			WHERE {self.scope_sql()} AND {STATUS_SQL["all"]}
 			GROUP BY x.owner
@@ -162,6 +167,12 @@ class Documents:
 			r["status"] = STATUS_NAME[r["docstatus"]]
 
 	@staticmethod
+	def _with_days(row):
+		"""Add the average days to submit. None when nothing was submitted."""
+		row["avg_days"] = average_days(row.get("turn_seconds", 0), row.get("submitted", 0))
+		return row
+
+	@staticmethod
 	def _clean(row):
 		"""SQL sums come back as Decimal or None. Make them plain numbers."""
 		out = {}
@@ -173,3 +184,7 @@ class Documents:
 			else:
 				out[key] = int(value or 0)
 		return out
+
+
+def average_days(seconds, submitted):
+	return round(seconds / SECONDS_PER_DAY / submitted, 1) if submitted else None

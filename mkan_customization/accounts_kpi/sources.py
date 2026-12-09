@@ -1,6 +1,6 @@
 """The six document types the Accounts team works on, each as one SQL that returns the same columns.
 
-Columns: name, owner, creation, posting_date, docstatus, dimension, project, amount.
+Columns: name, owner, creation, modified, posting_date, docstatus, dimension, project, amount.
 - dimension is the "By" value of the type (supplier, customer, entry type ...).
 - project is a header project, or for lines-based types the projects of the lines joined with commas. NULL means none.
 - amount is in company currency.
@@ -67,19 +67,19 @@ def _line_no_project(table):
 	return f"EXISTS (SELECT 1 FROM `tab{table}` c WHERE c.parent = x.name AND IFNULL(c.project, '') = '')"
 
 PURCHASE_INVOICE = f"""
-	SELECT t.name, t.owner, t.creation, t.posting_date, t.docstatus,
+	SELECT t.name, t.owner, t.creation, t.modified, t.posting_date, t.docstatus,
 		COALESCE(NULLIF(t.supplier_name, ''), NULLIF(t.supplier, ''), '{NOT_SET}') AS dimension,
 		NULLIF(t.project, '') AS project, t.base_grand_total AS amount
 	FROM `tabPurchase Invoice` t
 """
 SALES_INVOICE = f"""
-	SELECT t.name, t.owner, t.creation, t.posting_date, t.docstatus,
+	SELECT t.name, t.owner, t.creation, t.modified, t.posting_date, t.docstatus,
 		COALESCE(NULLIF(t.customer_name, ''), NULLIF(t.customer, ''), '{NOT_SET}') AS dimension,
 		NULLIF(t.project, '') AS project, t.base_grand_total AS amount
 	FROM `tabSales Invoice` t
 """
 JOURNAL_ENTRY = f"""
-	SELECT t.name, t.owner, t.creation, t.posting_date, t.docstatus,
+	SELECT t.name, t.owner, t.creation, t.modified, t.posting_date, t.docstatus,
 		COALESCE(NULLIF(t.voucher_type, ''), '{NOT_SET}') AS dimension,
 		{_line_projects("Journal Entry Account")} AS project, t.total_debit AS amount
 	FROM `tabJournal Entry` t
@@ -87,7 +87,7 @@ JOURNAL_ENTRY = f"""
 # The doctype has no entry type field. The naming series says what the entry is for.
 # No LIKE with a percent sign here: the query runs with parameters, where a percent sign is special.
 ACCOUNTING_ENTRY = f"""
-	SELECT t.name, t.owner, t.creation, t.posting_date, t.docstatus,
+	SELECT t.name, t.owner, t.creation, t.modified, t.posting_date, t.docstatus,
 		CASE WHEN LEFT(t.naming_series, 7) = 'ACC-PAY' THEN 'Payment' WHEN LEFT(t.naming_series, 7) = 'ACC-EXP' THEN 'Expense'
 			WHEN LEFT(t.naming_series, 7) = 'ACC-INC' THEN 'Income' ELSE COALESCE(NULLIF(t.naming_series, ''), '{NOT_SET}') END AS dimension,
 		{_line_projects("Accounting Entry Detail")} AS project,
@@ -95,13 +95,13 @@ ACCOUNTING_ENTRY = f"""
 	FROM `tabAccounting Entry` t
 """
 PAYMENT_ENTRY = f"""
-	SELECT t.name, t.owner, t.creation, t.posting_date, t.docstatus,
+	SELECT t.name, t.owner, t.creation, t.modified, t.posting_date, t.docstatus,
 		COALESCE(NULLIF(t.payment_type, ''), '{NOT_SET}') AS dimension,
 		NULLIF(t.project, '') AS project, COALESCE(NULLIF(t.base_paid_amount, 0), t.paid_amount) AS amount
 	FROM `tabPayment Entry` t
 """
 EXPENSE_CLAIM = f"""
-	SELECT t.name, t.owner, t.creation, t.posting_date, t.docstatus,
+	SELECT t.name, t.owner, t.creation, t.modified, t.posting_date, t.docstatus,
 		COALESCE(NULLIF(t.department, ''), '{NOT_SET}') AS dimension,
 		NULLIF(t.project, '') AS project, t.total_amount_reimbursed AS amount
 	FROM `tabExpense Claim` t

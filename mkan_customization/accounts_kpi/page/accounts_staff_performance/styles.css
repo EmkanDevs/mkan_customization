@@ -42,3 +42,36 @@ body[data-route="accounts-staff-performance"] .kpi-tabs {
 }
 body[data-route="accounts-staff-performance"] .kpi-tabs::-webkit-scrollbar { display: none; }
 body[data-route="accounts-staff-performance"] .kpi-tab { flex: 0 0 auto; white-space: nowrap; }
+
+/* Change against the previous period, and the days-to-submit note, at the foot of a card. */
+.ac-card-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; font-size: 12px; }
+.ac-change { font-weight: 600; white-space: nowrap; }
+.ac-up { color: #15803d; }
+.ac-down { color: #b91c1c; }
+.ac-flat, .ac-new { color: var(--text-muted); }
+.ac-days { color: var(--text-muted); white-space: nowrap; }
+.ac-compare-note { font-size: 12px; margin: -4px 0 12px; }
+[data-theme="dark"] body[data-route="accounts-staff-performance"] .ac-up { color: #4ade80; }
+[data-theme="dark"] body[data-route="accounts-staff-performance"] .ac-down { color: #f87171; }
+
+/* Score history lines. */
+.ac-spark polyline { stroke: #2563eb; stroke-width: 2; }
+.ac-spark circle { fill: #2563eb; }
+
+/* A "?" that explains a number. */
+.ac-hint { display: inline-block; width: 15px; height: 15px; line-height: 15px; text-align: center; border-radius: 50%;
+	font-size: 10px; font-weight: 700; color: var(--text-muted); background: var(--control-bg, #f3f4f6); cursor: help; }
+.ac-hint:hover, .ac-hint:focus { color: var(--text-color); }
+
+/* The numbers above the ratings in the evaluation dialog. */
+.ac-facts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+.ac-fact { flex: 1 1 90px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 8px; }
+.ac-fact b { display: block; font-size: 18px; color: var(--text-color); }
+.ac-fact span { font-size: 11.5px; color: var(--text-muted); }
+.ac-facts-note { font-size: 12px; margin-bottom: 8px; }
+
+/* Phone: the evaluation title and its status pill wrap instead of running past the edge, and Frappe's row
+   wrapper may not widen the page. clip, not hidden, so the sticky bar keeps working. */
+body[data-route="accounts-staff-performance"] .kpi-eval-head { flex-wrap: wrap; gap: 8px; }
+body[data-route="accounts-staff-performance"] .kpi-eval-head > div { min-width: 0; overflow-wrap: anywhere; }
+body[data-route="accounts-staff-performance"] .page-container { overflow-x: clip; }

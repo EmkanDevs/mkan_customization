@@ -33,8 +33,9 @@ class AcAttentionView {
 		];
 	}
 
-	reset() {
-		this.kind = "pending";
+	// opts.kind comes from a click on a count in the Performance Report.
+	reset(opts = {}) {
+		this.kind = opts.kind || "pending";
 		this.details.clear_search();
 		this.load();
 	}

@@ -80,8 +80,23 @@ def save_evaluation(data, submit=0):
 
 
 @frappe.whitelist()
+def get_evaluation_facts(accountant, from_date, to_date):
+	"""The numbers of one accountant for a period, shown beside the ratings in the evaluation dialog."""
+	_check_access()
+	evaluations.require_evaluator()
+	ctx = scope.resolve({"accountant": accountant, "from_date": from_date, "to_date": to_date})
+	rows = Overview(ctx).staff_rows()
+	return rows[0] if rows else None
+
+
+@frappe.whitelist()
 def get_evaluation_summary(filters=None):
 	return EvaluationSummary(_resolve(filters)).data()
+
+
+@frappe.whitelist()
+def get_evaluation_history(filters=None):
+	return EvaluationSummary(_resolve(filters)).history()
 
 
 @frappe.whitelist()
