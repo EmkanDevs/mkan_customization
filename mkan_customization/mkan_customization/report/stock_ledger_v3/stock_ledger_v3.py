@@ -211,6 +211,34 @@ def get_columns(filters):
 			"width": 100,
 		},
 		{"label": _("Item Name"), "fieldname": "item_name", "width": 100},
+			{
+				"label": _("Item Group L1"),
+				"fieldname": "item_group_l1",
+				"fieldtype": "Link",
+				"options": "Item Group",
+				"width": 120,
+			},
+			{
+				"label": _("Item Group L2"),
+				"fieldname": "item_group_l2",
+				"fieldtype": "Link",
+				"options": "Item Group",
+				"width": 120,
+			},
+			{
+				"label": _("Item Group L3"),
+				"fieldname": "item_group_l3",
+				"fieldtype": "Link",
+				"options": "Item Group",
+				"width": 120,
+			},
+			{
+				"label": _("Item Group"),
+				"fieldname": "item_group",
+				"fieldtype": "Link",
+				"options": "Item Group",
+				"width": 100,
+			},
 		{
 			"label": _("Stock UOM"),
 			"fieldname": "stock_uom",
@@ -260,13 +288,6 @@ def get_columns(filters):
 				"fieldtype": "Link",
 				"options": "Warehouse",
 				"width": 150,
-			},
-			{
-				"label": _("Item Group"),
-				"fieldname": "item_group",
-				"fieldtype": "Link",
-				"options": "Item Group",
-				"width": 100,
 			},
 			{
 				"label": _("Brand"),
@@ -493,7 +514,17 @@ def get_item_details(items, sl_entries, include_uom):
 	item = frappe.qb.DocType("Item")
 	query = (
 		frappe.qb.from_(item)
-		.select(item.name, item.item_name, item.description, item.item_group, item.brand, item.stock_uom)
+		.select(
+			item.name,
+			item.item_name,
+			item.description,
+			item.custom_item_group_l1.as_("item_group_l1"),
+			item.custom_item_group_l2.as_("item_group_l2"),
+			item.custom_item_group_l3.as_("item_group_l3"),
+			item.item_group,
+			item.brand,
+			item.stock_uom,
+		)
 		.where(item.name.isin(items))
 	)
 
