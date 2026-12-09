@@ -459,8 +459,3 @@ depreciation_module._make_journal_entry_for_depreciation = (
 
 from mkan_customization.mkan_customization.override.journal_entry import apply_monkey_patches
 apply_monkey_patches()
-
-from mkan_customization.mkan_customization.override.asset_depreciation_ledger import (
-	apply_monkey_patches as apply_asset_depreciation_ledger_patch,
-)
-apply_asset_depreciation_ledger_patch()
