@@ -23,6 +23,7 @@
   "column_break_claim",
   "vat_account_head",
   "new_claim_status",
+  "skip_posted_update",
   "posted_status",
   "paid_status",
   "map_section",
@@ -134,7 +135,8 @@
    "default": "Posted",
    "fieldname": "posted_status",
    "fieldtype": "Data",
-   "label": "Status After Import"
+   "label": "Status After Import",
+   "depends_on": "eval:!doc.skip_posted_update"
   },
   {
    "default": "Paid",
@@ -167,6 +169,13 @@
    "fieldtype": "Link",
    "label": "Payable Account",
    "options": "Account"
+  },
+  {
+   "default": "1",
+   "description": "CMS hides a claim from the Exposed Accounts endpoint once it is Posted, so the later Paid update fails with 404. Tick this to leave new claims as Approved in CMS and only send Paid after payment. Imported claims are never imported twice.",
+   "fieldname": "skip_posted_update",
+   "fieldtype": "Check",
+   "label": "Skip Posted Update"
   }
  ],
  "index_web_pages_for_search": 1,

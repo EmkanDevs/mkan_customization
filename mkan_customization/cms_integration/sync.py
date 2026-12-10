@@ -202,6 +202,15 @@ def create_expense_claim(claim_id, lines, settings):
 	return doc
 
 
+def finish_import(expense_claim, settings):
+	"""After import: tell CMS Posted, unless the setting says to skip that step."""
+	if cint(settings.skip_posted_update):
+		# nothing to send, so mark the step done and keep it out of the retry job
+		frappe.db.set_value("Expense Claim", expense_claim, "cms_posted_synced", 1, update_modified=False)
+		return True
+	return mark_posted(expense_claim)
+
+
 def mark_posted(expense_claim):
 	settings = get_settings()
 	doc = frappe.get_doc("Expense Claim", expense_claim)
@@ -261,7 +270,7 @@ def fetch_claims():
 			frappe.db.commit()
 			summary["created"] += 1
 			clear_skip_logs(claim_id)
-			mark_posted(doc.name)
+			finish_import(doc.name, settings)
 			frappe.db.commit()
 		except Exception as e:
 			frappe.db.rollback()
@@ -319,7 +328,7 @@ def retry_failed():
 		         "cms_sync_attempts": ["<", MAX_ATTEMPTS]},
 		pluck="name",
 	):
-		mark_posted(name)
+		finish_import(name, get_settings())
 		frappe.db.commit()
 	for name in frappe.get_all(
 		"Expense Claim",
@@ -355,5 +364,5 @@ def resend_to_cms(expense_claim):
 
 	frappe.db.set_value("Expense Claim", expense_claim, "cms_sync_attempts", 0, update_modified=False)
 	if not frappe.db.get_value("Expense Claim", expense_claim, "cms_posted_synced"):
-		mark_posted(expense_claim)
+		finish_import(expense_claim, get_settings())
 	send_paid(expense_claim)
