@@ -1545,6 +1545,15 @@ class SupplierPurchaseDashboard {
         return document.getElementById(canvas_id);
     }
 
+    // A chart left on this canvas by another instance of the page is not in this.charts,
+    // and Chart.js refuses to draw on a canvas that is still in use.
+    destroy_chart_on_canvas(canvas) {
+        const existing = window.Chart && Chart.getChart && Chart.getChart(canvas);
+        if (existing) {
+            existing.destroy();
+        }
+    }
+
     render_bar_chart({ canvas_id, view_id, chart_key, chart_data, base_color }) {
         if (this.charts[chart_key]) {
             this.charts[chart_key].destroy();
@@ -1557,6 +1566,7 @@ class SupplierPurchaseDashboard {
         }
 
         const canvas = this.ensure_canvas(view_id, canvas_id);
+        this.destroy_chart_on_canvas(canvas);
         const ctx = canvas.getContext("2d");
         const currency = frappe.defaults.get_default("currency") || "SAR";
 
@@ -1646,7 +1656,9 @@ class SupplierPurchaseDashboard {
         if (!$container.find("#approvalPieChart").length) {
             $container.html('<canvas id="approvalPieChart"></canvas>');
         }
-        const ctx = document.getElementById("approvalPieChart").getContext("2d");
+        const pie_canvas = document.getElementById("approvalPieChart");
+        this.destroy_chart_on_canvas(pie_canvas);
+        const ctx = pie_canvas.getContext("2d");
 
         this.charts.approvalPieChart = new Chart(ctx, {
             type: 'doughnut',

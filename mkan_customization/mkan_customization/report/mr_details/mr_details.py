@@ -34,7 +34,11 @@ def get_columns():
     ]
 
 def get_data(filters):
-    """Fetches and organizes the report data in a tree format"""
+    """Fetches and organizes the report data in a tree format.
+
+    PO, RFQ, Supplier Quotation and item rows are fetched in batches for all
+    the Material Requests at once, instead of running queries per Material Request.
+    """
     conditions = []
     values = {}
 
@@ -49,22 +53,18 @@ def get_data(filters):
 
     # Handle project filtering
     if filters.get("project"):
-        # Modify the query to ensure proper project filtering
-        project_conditions = []
         if isinstance(filters["project"], list):
-            project_conditions.append("EXISTS (SELECT 1 FROM `tabMaterial Request Item` mri WHERE mri.parent = mr.name AND mri.project IN %(projects)s)")
+            conditions.append("EXISTS (SELECT 1 FROM `tabMaterial Request Item` mri WHERE mri.parent = mr.name AND mri.project IN %(projects)s)")
             values["projects"] = tuple(filters["project"])
         else:
-            project_conditions.append("EXISTS (SELECT 1 FROM `tabMaterial Request Item` mri WHERE mri.parent = mr.name AND mri.project = %(project)s)")
+            conditions.append("EXISTS (SELECT 1 FROM `tabMaterial Request Item` mri WHERE mri.parent = mr.name AND mri.project = %(project)s)")
             values["project"] = filters["project"]
-        
-        conditions.extend(project_conditions)
-        
+
     if filters.get("from_date") and filters.get("to_date"):
         conditions.append("""
             EXISTS (
-                SELECT 1 
-                FROM `tabMaterial Request Item` mri 
+                SELECT 1
+                FROM `tabMaterial Request Item` mri
                 WHERE mri.parent = mr.name
                 AND mri.schedule_date BETWEEN %(from_date)s AND %(to_date)s
             )
@@ -72,11 +72,10 @@ def get_data(filters):
         values["from_date"] = filters["from_date"]
         values["to_date"] = filters["to_date"]
 
-
     condition_str = " AND ".join(conditions) if conditions else "1=1"
 
-    parent_query = f"""
-        SELECT 
+    parent_rows = frappe.db.sql(f"""
+        SELECT
             mr.name AS material_request,
             mr.owner,
             mr.workflow_state,
@@ -89,73 +88,116 @@ def get_data(filters):
             NULL AS project,
             NULL AS schedule_date,
             NULL AS parent_material_request,
-            0 AS indent,
-            (SELECT GROUP_CONCAT(DISTINCT po.name SEPARATOR ', ')
-            FROM `tabPurchase Order` po
-            JOIN `tabPurchase Order Item` poi ON poi.parent = po.name
-            WHERE poi.material_request = mr.name) AS purchase_order,
-            (SELECT GROUP_CONCAT(DISTINCT rfq.name SEPARATOR ', ')
-            FROM `tabRequest for Quotation` rfq
-            JOIN `tabRequest for Quotation Item` rfqi ON rfqi.parent = rfq.name
-            WHERE rfqi.material_request = mr.name) AS request_for_quotation,
-            (SELECT GROUP_CONCAT(DISTINCT sq.name SEPARATOR ', ')
-            FROM `tabSupplier Quotation` sq
-            JOIN `tabSupplier Quotation Item` sqi ON sqi.parent = sq.name
-            WHERE sqi.request_for_quotation IN (
-                SELECT rfq.name 
-                FROM `tabRequest for Quotation` rfq
-                JOIN `tabRequest for Quotation Item` rfqi ON rfqi.parent = rfq.name
-                WHERE rfqi.material_request = mr.name
-            )) AS supplier_quotation
+            0 AS indent
         FROM `tabMaterial Request` mr
         WHERE {condition_str}
         ORDER BY mr.creation DESC
-    """
+    """, values, as_dict=True)
 
-    
-    parent_rows = frappe.db.sql(parent_query, values, as_dict=True)
-    
+    if not parent_rows:
+        return []
+
+    names = [row["material_request"] for row in parent_rows]
+    purchase_orders = get_linked_documents(
+        "Purchase Order", "Purchase Order Item", "material_request", names
+    )
+    rfqs = get_linked_documents(
+        "Request for Quotation", "Request for Quotation Item", "material_request", names
+    )
+
+    # Supplier Quotations are linked to the Material Request through its RFQs
+    rfq_to_mrs = {}
+    for mr_name, rfq_names in rfqs.items():
+        for rfq_name in rfq_names:
+            rfq_to_mrs.setdefault(rfq_name, set()).add(mr_name)
+
+    supplier_quotations = {}
+    for rfq_name, sq_names in get_linked_documents(
+        "Supplier Quotation", "Supplier Quotation Item", "request_for_quotation", list(rfq_to_mrs)
+    ).items():
+        for mr_name in rfq_to_mrs[rfq_name]:
+            supplier_quotations.setdefault(mr_name, set()).update(sq_names)
+
+    children = get_child_rows(names, filters.get("project"))
+
     data = []
-    print(parent_rows)
     for parent in parent_rows:
-        # Fetch Material Request Items (Child Rows)
-        child_conditions = "mri.parent = %s"
-        child_values = [parent["material_request"]]
+        mr_name = parent["material_request"]
+        child_rows = children.get(mr_name)
 
-        # Additional project filtering for child rows
-        if filters.get("project"):
-            if isinstance(filters["project"], list):
-                child_conditions += " AND (mri.project IN %s OR mri.project IS NULL)"
-                child_values.append(tuple(filters["project"]))
-            else:
-                child_conditions += " AND (mri.project = %s OR mri.project IS NULL)"
-                child_values.append(filters["project"])
+        # Only add parent and children if there are child rows
+        if not child_rows:
+            continue
 
-        child_query = f"""
-            SELECT 
-                NULL AS material_request,  
+        parent["purchase_order"] = ", ".join(sorted(purchase_orders.get(mr_name, ()))) or None
+        parent["request_for_quotation"] = ", ".join(sorted(rfqs.get(mr_name, ()))) or None
+        parent["supplier_quotation"] = ", ".join(sorted(supplier_quotations.get(mr_name, ()))) or None
+
+        data.append(parent)
+        data.extend(child_rows)
+
+    return data
+
+
+def get_linked_documents(doctype, child_doctype, link_field, link_values):
+    """Returns {link_value: {document names}} for the given child table link, in batches"""
+    result = {}
+    for chunk in batches(link_values):
+        rows = frappe.db.sql(f"""
+            SELECT DISTINCT child.`{link_field}` AS link_value, doc.name
+            FROM `tab{doctype}` doc
+            JOIN `tab{child_doctype}` child ON child.parent = doc.name
+            WHERE child.`{link_field}` IN %(chunk)s
+        """, {"chunk": tuple(chunk)}, as_dict=True)
+
+        for row in rows:
+            result.setdefault(row["link_value"], set()).add(row["name"])
+
+    return result
+
+
+def get_child_rows(material_requests, project):
+    """Returns {material_request: [item rows]} for all the Material Requests"""
+    values = {}
+    project_condition = ""
+    if project:
+        if isinstance(project, list):
+            project_condition = " AND (mri.project IN %(project)s OR mri.project IS NULL)"
+            values["project"] = tuple(project)
+        else:
+            project_condition = " AND (mri.project = %(project)s OR mri.project IS NULL)"
+            values["project"] = project
+
+    children = {}
+    for chunk in batches(material_requests):
+        values["chunk"] = tuple(chunk)
+        rows = frappe.db.sql(f"""
+            SELECT
+                NULL AS material_request,
                 NULL AS Owner,
                 NULL AS workflow_state,
                 NULL AS status,
-                Null AS transaction_date,
-                Null AS material_request_type,
+                NULL AS transaction_date,
+                NULL AS material_request_type,
                 mri.item_code,
                 mri.item_name,
                 mri.qty,
                 IFNULL(CAST(mri.project AS CHAR), '') AS project,
                 mri.schedule_date,
-                %s AS parent_material_request,
-                1 AS indent  
+                mri.parent AS parent_material_request,
+                1 AS indent
             FROM `tabMaterial Request Item` AS mri
-            WHERE {child_conditions}
-        """
-        
-        child_values.insert(0, parent["material_request"])
-        child_rows = frappe.db.sql(child_query, child_values, as_dict=True)
-        
-        # Only add parent and children if there are child rows
-        if child_rows:
-            data.append(parent)
-            data.extend(child_rows)
+            WHERE mri.parent IN %(chunk)s {project_condition}
+            ORDER BY mri.parent, mri.idx
+        """, values, as_dict=True)
 
-    return data
+        for row in rows:
+            children.setdefault(row["parent_material_request"], []).append(row)
+
+    return children
+
+
+def batches(values, size=1000):
+    values = list(values)
+    for start in range(0, len(values), size):
+        yield values[start:start + size]

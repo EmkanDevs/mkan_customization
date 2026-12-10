@@ -22,10 +22,6 @@ def get_columns():
         {"label": "Request From", "fieldname": "request_from", "fieldtype": "Data", "width": 150},
         {"label": "Service Group", "fieldname": "service_group", "fieldtype": "Data", "width": 150},
         {"label": "Department Service", "fieldname": "department_service", "fieldtype": "Data", "width": 150},
-        {"label": "Type of Transportation", "fieldname": "custom_type_of_transportation", "fieldtype": "Data", "width": 150},
-        {"label": "City", "fieldname": "custom_city", "fieldtype": "Data", "width": 150},
-        {"label": "From Date", "fieldname": "custom_from_date", "fieldtype": "Date", "width": 120},
-        {"label": "To Date", "fieldname": "custom_to_date", "fieldtype": "Date", "width": 120},
         {"label": "Project", "fieldname": "for_project", "fieldtype": "Link", "options": "Project", "width": 150},
     ]
 
@@ -46,10 +42,6 @@ def get_data(filters):
             request_from,
             service_group,
             department_service,
-            custom_type_of_transportation,
-            custom_city,
-            custom_from_date,
-            custom_to_date,
             for_project
         FROM
             `tabNew Requisition`
