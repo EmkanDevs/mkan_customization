@@ -176,7 +176,6 @@ doc_events = {
             "mkan_customization.mkan_customization.doc_events.project_dimension_validation.validate",
         ],
         "on_cancel":"mkan_customization.mkan_customization.doc_events.purchase_receipt.on_cancel",
-        "before_submit": "mkan_customization.warehouse_kpi.withdrawn.prevent_submit_if_withdrawn",
         # after_insert removed: the petty cash fields are now set in purchase_receipt.validate
         # "after_insert":"mkan_customization.mkan_customization.doc_events.purchase_receipt.after_insert"
     },
@@ -278,7 +277,6 @@ doc_events = {
     
     "Stock Entry": {
         "validate": "mkan_customization.mkan_customization.doc_events.stock_entry.validate",
-        "before_submit": "mkan_customization.warehouse_kpi.withdrawn.prevent_submit_if_withdrawn",
     },
 
 }
@@ -428,6 +426,8 @@ fixtures = [
                 # User Role Request
                 "Send for Approval", "Approve by Assigned Approver", "Send for Approval (System Manager)",
                 "Approve by System Manager", "Closed", "Cancelled",
+                # Purchase Receipt V0.2
+                "Pending Approval (Accounting)", "Pending Approval (Project Manager)", "Pending Approval(Department Head)", "Submitted", "Withdrawn",
             ]]
         ]
     },
@@ -438,6 +438,8 @@ fixtures = [
                 "Review", "Approve", "Reject", "Submit for Approval",
                 # Used by New Requisition Approval and User Role Request
                 "Submit", "Cancel", "Send for Approval",
+                # Purchase Receipt V0.2
+                "Withdraw", "Reroute",
             ]]
         ]
     },
@@ -450,6 +452,7 @@ fixtures = [
                 "New Item Request Approval",
                 # Added 27 Nov 2026
                 "User Role Request", "New Requisition Approval",
+                "Purchase Receipt V0.2",
             ]]
         ]
     },

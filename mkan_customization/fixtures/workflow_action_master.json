@@ -47,5 +47,19 @@
   "modified": "2025-10-15 16:43:35.440536",
   "name": "Send for Approval",
   "workflow_action_name": "Send for Approval"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-10 10:00:00.000000",
+  "name": "Withdraw",
+  "workflow_action_name": "Withdraw"
+ },
+ {
+  "workflow_action_name": "Reroute",
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2025-04-30 17:00:36.869311",
+  "name": "Reroute"
  }
 ]
