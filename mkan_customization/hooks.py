@@ -195,7 +195,6 @@ doc_events = {
         ],
         "on_cancel":"mkan_customization.mkan_customization.doc_events.purchase_receipt.on_cancel",
         "after_insert":"mkan_customization.mkan_customization.doc_events.purchase_receipt.after_insert",
-        "before_submit": "mkan_customization.warehouse_kpi.withdrawn.prevent_submit_if_withdrawn",
     },
     "Expense Claim":{
         "validate":"mkan_customization.mkan_customization.doc_events.expense_claim.validate",
@@ -299,7 +298,6 @@ doc_events = {
     },
     "Stock Entry": {
         "validate": "mkan_customization.mkan_customization.doc_events.stock_entry.validate",
-        "before_submit": "mkan_customization.warehouse_kpi.withdrawn.prevent_submit_if_withdrawn",
     },
     
 }
@@ -420,15 +418,15 @@ fixtures = [
     },
     {
         "dt": "Workflow State",
-        "filters": {"name": ["in", ["Draft", "Pending Approval", "Approved", "Rejected", "Cancelled"]]},
+        "filters": {"name": ["in", ["Draft", "Pending Approval", "Approved", "Rejected", "Cancelled", "Withdrawn", "Send for Approval", "Pending Approval (Project Manager)", "Pending Approval (Accounting)", "Pending Approval(Department Head)", "Submitted"]]},
     },
     {
         "dt": "Workflow Action Master",
-        "filters": {"name": ["in", ["Send for Approval", "Approve", "Reject", "Return for Correction", "Reopen", "Cancel"]]},
+        "filters": {"name": ["in", ["Send for Approval", "Approve", "Reject", "Return for Correction", "Reopen", "Cancel", "Withdraw", "Submit", "Reroute"]]},
     },
     {
         "dt": "Workflow",
-        "filters": {"name": ["in", ["PO Amendment Log Approval"]]},
+        "filters": {"name": ["in", ["PO Amendment Log Approval", "Purchase Receipt V0.2"]]},
     },    
     {
         "dt": "Timesheet",
