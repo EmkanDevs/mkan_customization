@@ -12,6 +12,8 @@ try {
 {% include "mkan_customization/it_kpi/page/it_staff_performance/pending_view.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/tickets_view.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/tasks_view.js" %}
+{% include "mkan_customization/it_kpi/page/it_staff_performance/todo_view.js" %}
+{% include "mkan_customization/it_kpi/page/it_staff_performance/score_history.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/evaluations_view.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/evaluation_dialog.js" %}
 
@@ -58,6 +60,12 @@ class ItPage {
 		this.build_view_menu();
 		this.page.set_primary_action(__("Export All to Excel"), () => this.export_excel(), "es-line-download");
 		this.apply_view().then(() => this.refresh());
+	}
+
+	// The banner is for a person looking at their own records. It ignores the filters, so it does not flicker with them.
+	load_nudge() {
+		if (!this.filters.locked) return this.nudge.show(null);
+		frappe.xcall(IT_API + "get_nudges", { view_as: this.view_as }).then((nudges) => this.nudge.show(nudges));
 	}
 
 	// While the page waits for data, old content dims and empty boxes shimmer. A short delay avoids a flash on fast loads.
@@ -107,7 +115,7 @@ class ItPage {
 	apply_view() {
 		const own = this.view_as === "IT User";
 		this.views.evaluations.set_can_evaluate(this.context.can_evaluate && !own);
-		return this.filters.set_user_locked(own || this.context.is_staff_only);
+		return this.filters.set_user_locked(own || this.context.is_staff_only).then(() => this.load_nudge());
 	}
 
 	// Open the records behind a number: pick the user, switch tab, then load it with the choice.
@@ -135,10 +143,14 @@ class ItPage {
 			dashboard: new ItDashboard({
 				parent: pane("dashboard"), fetch: () => call("get_dashboard"), call,
 				on_pick_company: (name) => this.filters.pick_company(name),
+				personal: () => !!this.filters.value("it_user"),
+				fetch_team: () => call("get_team_average"),
+				on_drill: (drill) => this.open_drill(drill),
 			}),
 			performance: new ItPerformance({
 				parent: pane("performance"),
 				fetch: () => call("get_staff"),
+				fetch_team: () => (this.filters.value("it_user") ? call("get_team_average") : Promise.resolve(null)),
 				on_pick_user: (user) => this.filters.pick_user(user),
 				on_drill: (drill) => this.open_drill(drill),
 			}),
@@ -166,6 +178,7 @@ class ItPage {
 		const panes = IT_TABS.map(([key], i) => `<div class="kpi-tab-${key}" ${i ? 'style="display:none"' : ""}></div>`).join("");
 		this.$body = $(`
 			<div class="kpi-page">
+				<div class="it-nudge-slot"></div>
 				<div class="it-sentinel"></div>
 				<div class="it-sticky">
 					<div class="kpi-tabs">${tabs}</div>
@@ -174,8 +187,14 @@ class ItPage {
 				${panes}
 			</div>
 		`).appendTo(this.page.main);
+		this.nudge = new ItNudge({
+			parent: this.$body.find(".it-nudge-slot"),
+			on_show: () => this.open_drill({ tab: "attention", kind: "pending" }),
+		});
 		this.setup_sticky();
 		this.setup_count_up();
+		// A tooltip needs a mouse, so a tap on a "?" shows its text as an alert.
+		this.$body.on("click", ".it-hint", (e) => frappe.show_alert({ message: $(e.currentTarget).attr("title"), indicator: "blue" }, 8));
 		this.$body.on("click", ".it-empty-reset", () => this.filters.reset());
 		this.$body.on("click", ".it-doc", (e) => {
 			const $a = $(e.currentTarget);

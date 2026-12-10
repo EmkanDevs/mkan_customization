@@ -8,7 +8,10 @@ const IT_CHART_GROUPS = [["day", "By day"], ["week", "By week"], ["month", "By m
 const IT_DETAILS = [["tickets", "Tickets"], ["assets", "IT Assets"], ["sims", "SIM Management"], ["tasks", "Projects & Tasks"]];
 
 class ItDashboard {
-	constructor({ parent, fetch, call, on_pick_company }) {
+	// personal() tells if the page shows one person. on_drill opens a list on another tab.
+	constructor({ parent, fetch, call, on_pick_company, personal, on_drill, fetch_team }) {
+		this.personal = personal;
+		this.fetch_team = fetch_team; // () -> Promise<team average>, asked for when one person is shown
 		this.on_pick_company = on_pick_company; // (company name) -> narrows the whole page to that company
 		this.fetch = fetch; // () -> Promise<dashboard data>
 		this.call = call; // (method, args) -> Promise, used by the record views
@@ -20,6 +23,7 @@ class ItDashboard {
 		const panes = IT_DETAILS.map(([key]) => `<div class="it-detail-pane" data-detail="${key}" style="display:none"></div>`).join("");
 		this.$root = $(`
 			<div>
+				<div class="it-todo-slot"></div>
 				<div class="kpi-cards it-summary"></div>
 				<div class="kpi-box it-companies-box" style="display:none">
 					<div class="kpi-box-title"><span>${__("By Company")}</span><span class="text-muted it-companies-note"></span></div>
@@ -37,6 +41,7 @@ class ItDashboard {
 				</div>
 				${panes}
 			</div>`).appendTo(parent);
+		this.todo = new ItTodo({ parent: this.$root.find(".it-todo-slot"), call, personal, on_drill });
 		this.build_views();
 		this.$root.on("change", ".it-chart-type", (e) => this.set_chart("type", e.target.value));
 		this.$root.on("change", ".it-chart-group", (e) => this.set_chart("group", e.target.value));
@@ -72,9 +77,12 @@ class ItDashboard {
 
 	load() {
 		const token = (this.token = (this.token || 0) + 1);
-		this.fetch().then((data) => {
+		this.todo.load();
+		// On one person's page, the team average is fetched with the cards so they appear together.
+		const team = this.personal() ? this.fetch_team() : Promise.resolve(null);
+		Promise.all([this.fetch(), team]).then(([data, avg]) => {
 			if (token !== this.token) return;
-			this.render(data);
+			this.render(data, avg && avg.available ? avg : null);
 			this.load_companies(data, token);
 		});
 		this.show_detail(this.detail, this.detail_opts);
@@ -124,8 +132,8 @@ class ItDashboard {
 		if (scroll) this.$root.find(".it-detail-head")[0].scrollIntoView({ behavior: "smooth", block: "start" });
 	}
 
-	render(data) {
-		this.render_cards(data.cards);
+	render(data, team = null) {
+		this.render_cards(data.cards, team);
 		this.render_type_bars(data.cards);
 		this.render_trend(data.trend);
 	}
@@ -149,18 +157,20 @@ class ItDashboard {
 		this.$root.find(".it-type-bars").html(html);
 	}
 
-	render_cards(c) {
+	render_cards(c, team) {
 		const to = (tab, scope) => ({ tab, scope });
 		// Assets are not split by company, so say so when the page is not on CPC only.
 		const asset_note = (text) => (ItFilters.company_scope === "CPC" ? text : `${text}, CPC only`);
+		// The line under a card: what the average team member has. Totals have no average.
+		const mean = (key) => ItUi.team_line(team && team[key], team && team.size);
 		this.$root.find(".it-summary").html([
-			ItUi.stat("Tickets Raised", c.tickets_raised, "Requested in the period", "blue", to("tickets", "raised")),
-			ItUi.stat("Tickets Closed", c.tickets_closed, "Closed in the period", "green", to("tickets", "closed")),
-			ItUi.stat("Tasks Started", c.tasks_started, "Planned or created in the period", "purple", to("tasks", "started")),
-			ItUi.stat("Tasks Done", c.tasks_done, "Completed in the period", "purple", to("tasks", "done")),
-			ItUi.stat("Assets Added", c.assets_added, asset_note("In the selected period"), "amber", to("assets", "added")),
+			ItUi.stat("Tickets Raised", c.tickets_raised, "Requested in the period", "blue", to("tickets", "raised"), mean("tickets_assigned")),
+			ItUi.stat("Tickets Closed", c.tickets_closed, "Closed in the period", "green", to("tickets", "closed"), mean("tickets_closed")),
+			ItUi.stat("Tasks Started", c.tasks_started, "Planned or created in the period", "purple", to("tasks", "started"), mean("tasks_assigned")),
+			ItUi.stat("Tasks Done", c.tasks_done, "Completed in the period", "purple", to("tasks", "done"), mean("tasks_done")),
+			ItUi.stat("Assets Added", c.assets_added, asset_note("In the selected period"), "amber", to("assets", "added"), mean("assets_added")),
 			ItUi.stat("Total IT Assets", c.assets_total, asset_note("All records"), "navy", to("assets", "all")),
-			ItUi.stat("SIMs Added", c.sims_added, "In the selected period", "teal", to("sims", "added")),
+			ItUi.stat("SIMs Added", c.sims_added, "In the selected period", "teal", to("sims", "added"), mean("sims_added")),
 			ItUi.stat("Total SIMs", c.sims_total, "All records", "navy", to("sims", "all")),
 		].join(""));
 	}

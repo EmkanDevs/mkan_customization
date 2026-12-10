@@ -3,11 +3,11 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from mkan_customization.it_kpi import company, evaluations, export, scope, summary
+from mkan_customization.it_kpi import company, evaluations, export, scope, summary, todo
 from mkan_customization.it_kpi.attention import Attention
 from mkan_customization.it_kpi.evaluation_summary import EvaluationSummary
 from mkan_customization.it_kpi.inventory import Assets, Sims
-from mkan_customization.it_kpi.overview import Overview
+from mkan_customization.it_kpi.overview import Overview, team_average
 from mkan_customization.it_kpi.tickets import Tickets
 from mkan_customization.it_kpi.scope import MANAGER_ROLE, STAFF_ROLE
 from mkan_customization.it_kpi.tasks import Tasks
@@ -109,6 +109,39 @@ def get_evaluation_form():
 def save_evaluation(data, submit=0):
 	_check_access()
 	return evaluations.save_evaluation(data, submit)
+
+
+@frappe.whitelist()
+def get_evaluation_facts(it_user, from_date, to_date):
+	"""The numbers of one IT user for a period, shown beside the ratings in the evaluation dialog."""
+	_check_access()
+	evaluations.require_evaluator()
+	ctx = scope.resolve({"it_user": it_user, "from_date": from_date, "to_date": to_date})
+	rows = Overview(ctx).staff_rows()
+	return rows[0] if rows else None
+
+
+@frappe.whitelist()
+def get_evaluation_history(filters=None):
+	return EvaluationSummary(_resolve(filters)).history()
+
+
+@frappe.whitelist()
+def get_team_average(filters=None):
+	"""Average per team member, for the comparison on a person's page. Never a colleague's own numbers."""
+	return team_average(_resolve(filters))
+
+
+@frappe.whitelist()
+def get_todo(filters=None):
+	"""The oldest records a person has to deal with: aged tickets, overdue tasks, reopened tickets."""
+	return todo.get_todo(_resolve(filters))
+
+
+@frappe.whitelist()
+def get_nudges(view_as=None):
+	"""A short warning for a person looking at their own records. None for anyone else."""
+	return todo.get_nudges(_resolve({"view_as": view_as}))
 
 
 @frappe.whitelist()

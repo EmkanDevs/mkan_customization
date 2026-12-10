@@ -22,13 +22,15 @@ class ItUi {
 
 	// A summary card. `colour` is one of navy, blue, green, amber, purple, red.
 	// `drill` is optional: where a click should go, see ItUi.drill_attr.
-	static stat(title, value, sub, colour, drill) {
+	// `extra` is html under the sub line, such as the team average.
+	static stat(title, value, sub, colour, drill, extra = "") {
 		return `
 			<div class="kpi-stat kpi-${colour}" ${ItUi.drill_attr(drill)}>
 				<span class="it-card-icon">${ItUi.icon_for(title)}</span>
 				<div class="kpi-stat-title">${__(title)}</div>
 				<div class="kpi-stat-value">${typeof value === "number" ? value.toLocaleString() : ItUi.esc(value)}</div>
 				<div class="kpi-stat-sub">${__(sub)}</div>
+				${extra}
 			</div>`;
 	}
 
@@ -153,8 +155,20 @@ class ItUi {
 
 	static table(head, body) {
 		if (!body.length) return ItUi.empty();
-		const th = head.map(([label, num]) => `<th class="${num ? "num" : ""}">${__(label)}</th>`).join("");
+		const th = head.map(([label, num, hint]) => `<th class="${num ? "num" : ""}">${__(label)}${ItUi.hint(hint)}</th>`).join("");
 		return `<table class="kpi-table"><thead><tr>${th}</tr></thead><tbody>${body.join("")}</tbody></table>`;
+	}
+
+	// "Team average: 3" under a card, for one person's page. No average (null) shows nothing.
+	static team_line(average, size) {
+		if (average == null) return "";
+		const tip = __("Average per team member ({0} people), same period and filters. Colleagues' own numbers are never shown.", [size]);
+		return `<div class="it-team" title="${ItUi.esc(tip)}">${__("Team average")}: <b>${average}</b></div>`;
+	}
+
+	// A small "?" that explains a number. Hover shows it, a tap shows it as an alert (see the page).
+	static hint(text) {
+		return text ? ` <span class="it-hint" tabindex="0" title="${ItUi.esc(__(text))}">?</span>` : "";
 	}
 
 	// `colour` is optional. Without it the status picks one, and unknown ones are red.

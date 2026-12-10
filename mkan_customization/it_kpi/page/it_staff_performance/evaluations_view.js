@@ -11,6 +11,7 @@ class ItEvaluations {
 					<div class="kpi-box"><div class="kpi-box-title">${__("Score by IT User")}</div><div class="kpi-scroll it-eval-users"></div></div>
 					<div class="kpi-box"><div class="kpi-box-title">${__("Average by Question")}</div><div class="kpi-scroll it-eval-questions"></div></div>
 				</div>
+				<div class="kpi-box"><div class="kpi-box-title">${__("Score History")}</div><div class="kpi-scroll it-eval-history"></div></div>
 				<div class="kpi-eval">
 					<div class="kpi-box kpi-eval-list">
 						<div class="kpi-box-title">
@@ -22,6 +23,7 @@ class ItEvaluations {
 					<div class="kpi-box kpi-eval-detail"></div>
 				</div>
 			</div>`).appendTo(parent);
+		this.history = new ItScoreHistory({ el: this.$root.find(".it-eval-history")[0] });
 		this.$root.find(".kpi-eval-new").on("click", on_new);
 		this.$root.on("click", ".kpi-eval-item", (e) => this.select($(e.currentTarget).data("name")));
 		this.$root.on("click", ".kpi-eval-edit", () => this.on_edit(this.current));
@@ -40,6 +42,9 @@ class ItEvaluations {
 		const token = (this.token = (this.token || 0) + 1);
 		this.call("get_evaluation_summary").then((data) => {
 			if (token === this.token) this.render_summary(data);
+		});
+		this.call("get_evaluation_history").then((people) => {
+			if (token === this.token) this.history.render(people);
 		});
 		this.call("get_evaluations").then((list) => {
 			if (token !== this.token) return;

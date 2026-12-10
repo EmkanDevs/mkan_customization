@@ -43,8 +43,8 @@ class ItAttentionView {
 		this.$root.on("click", ".it-group", (e) => this.set_kind($(e.currentTarget).data("kind"), false, true));
 	}
 
-	reset() {
-		this.kind = "pending";
+	reset(opts = {}) {
+		this.kind = opts.kind || "pending";
 		this.details.clear_search();
 		this.load();
 	}

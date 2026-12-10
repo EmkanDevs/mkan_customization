@@ -60,6 +60,9 @@ class Attention:
 		self.tasks = Tasks(ctx)
 		self.picked = bool(ctx["filters"].get("it_user"))
 		self.params = {**self.tasks.params, **self.tickets.params, "days": PENDING_DAYS}
+		# SIM requests, assets and SIMs have no assignee. For one person they mean the ones that person created.
+		if self.picked:
+			self.params["owner"] = ctx["filters"].it_user
 		self.location = ctx["filters"].get("location")
 		if self.location:
 			self.params["location"] = self.location
@@ -117,6 +120,10 @@ class Attention:
 	def _kinds_for(self, kind):
 		if kind in GROUPS:
 			return [k[0] for k in KINDS if k[1] == kind]
+		if "," in kind:  # several kinds in one list, as the To-Do panel's "Show all" asks
+			wanted = kind.split(",")
+			if all(k in BY_KIND for k in wanted):
+				return wanted
 		if kind in BY_KIND:
 			return [kind]
 		frappe.throw(_("Unknown kind."))
@@ -144,6 +151,9 @@ class Attention:
 	# Project and Location narrow the records that have those fields. Others ignore a location.
 	def _project_sql(self, alias):
 		return f" AND {alias}.project = %(project)s" if "project" in self.params else ""
+
+	def _owner_sql(self, alias):
+		return f" AND {alias}.owner = %(owner)s" if self.picked else ""
 
 	def _location_sql(self):
 		return " AND t.location = %(location)s" if self.location else ""
@@ -176,14 +186,12 @@ class Attention:
 		"""
 
 	def _draft_sim_requests(self):
-		if self.picked:  # a request has no assignee, so it cannot belong to one person
-			return NONE
 		return f"""
 			SELECT 'Request New SIM' AS doctype, r.name,
 				CONCAT_WS(' - ', NULLIF(r.full_name, ''), NULLIF(r.reason_of_purchase, '')) AS title,
 				r.owner AS who, r.creation AS since
 			FROM `tabRequest New SIM` r
-			WHERE r.docstatus = 0{self._project_sql("r")}
+			WHERE r.docstatus = 0{self._project_sql("r")}{self._owner_sql("r")}
 		"""
 
 	# ---- accuracy
@@ -248,12 +256,10 @@ class Attention:
 		)
 
 	def _no_holder(self, doctype, holder_table, status_column, title_sql, scope_sql="1 = 1"):
-		if self.picked:  # records have no assignee, so they cannot belong to one person
-			return NONE
 		return f"""
 			SELECT '{doctype}' AS doctype, t.name, {title_sql} AS title, t.owner AS who, t.creation AS since
 			FROM `tab{doctype}` t
-			WHERE t.{status_column} = 'In Use'{self._project_sql("t")}{self._location_sql()} AND {scope_sql} AND NOT EXISTS (
+			WHERE t.{status_column} = 'In Use'{self._project_sql("t")}{self._location_sql()}{self._owner_sql("t")} AND {scope_sql} AND NOT EXISTS (
 				SELECT 1 FROM `tab{holder_table}` h
 				WHERE h.parent = t.name AND h.parenttype = '{doctype}' AND h.to_date IS NULL)
 		"""

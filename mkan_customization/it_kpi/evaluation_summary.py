@@ -63,3 +63,60 @@ class EvaluationSummary:
 	def scores_by_user(self):
 		"""Map user id to their average score. Used by the dashboard table."""
 		return {r["user"]: r["avg_score"] for r in self.by_user()}
+
+	def history(self, per_user=12):
+		"""Every submitted evaluation of each person in scope, oldest first. The period filter does not apply:
+		a history is the point of looking back."""
+		rows = frappe.db.sql(
+			"""
+			SELECT e.name, e.it_user AS user, e.from_date, e.to_date, e.overall_score
+			FROM `tabIT Staff Evaluation` e
+			WHERE e.docstatus = 1 AND e.it_user IN %(users)s
+			ORDER BY e.to_date, e.from_date, e.name
+			""",
+			{"users": self.params["users"]},
+			as_dict=True,
+		)
+		names = full_names({r["user"] for r in rows})
+		people = {}
+		for r in rows:
+			person = people.setdefault(r["user"], {"user": r["user"], "full_name": names[r["user"]], "points": []})
+			person["points"].append({
+				"name": r["name"], "from_date": str(r["from_date"]), "to_date": str(r["to_date"]),
+				"score": round(float(r["overall_score"] or 0), 2),
+			})
+		questions = self._question_history()
+		for person in people.values():
+			person["points"] = person["points"][-per_user:]
+			person["questions"] = questions.get(person["user"], [])
+		return sorted(people.values(), key=lambda p: p["full_name"].lower())
+
+	def _question_history(self):
+		"""Per person and question: the average of all their ratings, the latest and the one before."""
+		rows = frappe.db.sql(
+			"""
+			SELECT e.it_user AS user, r.question, r.rating
+			FROM `tabIT Staff Evaluation Rating` r
+			INNER JOIN `tabIT Staff Evaluation` e
+				ON e.name = r.parent AND r.parenttype = 'IT Staff Evaluation'
+			WHERE e.docstatus = 1 AND e.it_user IN %(users)s AND r.rating IN ('1', '2', '3', '4', '5')
+			ORDER BY e.to_date, e.from_date, e.name, r.idx
+			""",
+			{"users": self.params["users"]},
+			as_dict=True,
+		)
+		ratings = {}
+		for r in rows:
+			ratings.setdefault(r["user"], {}).setdefault(r["question"], []).append(int(r["rating"]))
+		return {
+			user: [
+				{
+					"question": question,
+					"average": round(sum(values) / len(values), 2),
+					"latest": values[-1],
+					"previous": values[-2] if len(values) > 1 else None,
+				}
+				for question, values in by_question.items()
+			]
+			for user, by_question in ratings.items()
+		}

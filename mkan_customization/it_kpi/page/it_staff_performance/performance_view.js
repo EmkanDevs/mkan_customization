@@ -3,8 +3,9 @@
 
 class ItPerformance {
 	// on_drill({tab, scope, user}) opens the records behind a number.
-	constructor({ parent, fetch, on_pick_user, on_drill }) {
+	constructor({ parent, fetch, fetch_team, on_pick_user, on_drill }) {
 		this.fetch = fetch; // () -> Promise<staff rows>
+		this.fetch_team = fetch_team; // () -> Promise<team average or null>, asked for when one person is shown
 		this.on_pick_user = on_pick_user;
 		this.on_drill = on_drill;
 		this.$root = $(`
@@ -22,15 +23,20 @@ class ItPerformance {
 
 	load() {
 		const token = (this.token = (this.token || 0) + 1);
-		this.fetch().then((staff) => {
-			if (token === this.token) this.render(staff);
+		Promise.all([this.fetch(), this.fetch_team()]).then(([staff, team]) => {
+			if (token === this.token) this.render(staff, team && team.available ? team : null);
 		});
 	}
 
-	render(staff) {
-		const head = [["IT User"], ["Tickets Assigned", true], ["Tickets Closed", true], ["Tickets Open", true],
-			["Avg Days to Close", true], ["Tasks Assigned", true], ["Tasks Done", true], ["Tasks Overdue", true],
-			["Assets Added", true], ["SIMs Added", true], ["Places"], ["Evaluation Score"]];
+	render(staff, team) {
+		const head = [["IT User"], ["Tickets Assigned", true, "Tickets raised in the period and assigned to the person."],
+			["Tickets Closed", true, "Assigned tickets closed in the period."], ["Tickets Open", true, "Assigned tickets still open now."],
+			["Avg Days to Close", true, "Average days from raised to closed, for tickets closed in the period."],
+			["Tasks Assigned", true, "Tasks planned or created in the period and assigned to the person."],
+			["Tasks Done", true, "Assigned tasks completed in the period."], ["Tasks Overdue", true, "Open assigned tasks past their end date."],
+			["Assets Added", true, "IT assets added in the period. CPC only."], ["SIMs Added", true, "SIMs added in the period."],
+			["Places", false, "Locations of what the person added, and the projects they worked on."],
+			["Evaluation Score", false, "Average of submitted evaluations that overlap the period."]];
 		const body = staff.map((r) => this.row(r));
 		const sum = (key) => staff.reduce((n, r) => n + r[key], 0);
 		if (body.length > 1) {
@@ -39,7 +45,17 @@ class ItPerformance {
 				<td class="num">${sum("tasks_assigned")}</td><td class="num">${sum("tasks_done")}</td><td class="num">${sum("tasks_overdue")}</td>
 				<td class="num">${sum("assets_added")}</td><td class="num">${sum("sims_added")}</td><td></td><td></td></tr>`);
 		}
+		else if (body.length && team) body.push(this.team_row(team));
 		this.$root.find(".it-staff").html(ItUi.table(head, body));
+	}
+
+	// Under a single person: what the average team member has. Same columns, so the two compare at a glance.
+	team_row(team) {
+		const c = (key) => `<td class="num">${team[key] == null ? "-" : team[key]}</td>`;
+		const tip = __("Average per team member ({0} people), same period and filters.", [team.size]);
+		return `<tr class="it-team-row" title="${ItUi.esc(tip)}"><td>${__("Team average")}</td>
+			${c("tickets_assigned")}${c("tickets_closed")}${c("tickets_open")}${c("avg_days")}
+			${c("tasks_assigned")}${c("tasks_done")}${c("tasks_overdue")}${c("assets_added")}${c("sims_added")}<td></td><td></td></tr>`;
 	}
 
 	row(r) {

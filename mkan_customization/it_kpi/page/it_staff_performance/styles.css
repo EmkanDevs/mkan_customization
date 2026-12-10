@@ -514,3 +514,100 @@ body[data-route="it-staff-performance"] .it-company-pick { cursor: pointer; }
 .it-progress-bar > span { display: block; height: 100%; border-radius: 4px; background: #2563eb; }
 .it-progress-bar > .it-progress-done { background: #16a34a; }
 .it-progress b { font-size: 12px; min-width: 34px; text-align: right; }
+
+/* ---- Added from the Accounts dashboard: hints, facts, score history, To-Do, banner, team average, phone fixes. */
+
+/* A "?" that explains a number. */
+.it-hint { display: inline-block; width: 15px; height: 15px; line-height: 15px; text-align: center; border-radius: 50%;
+	font-size: 10px; font-weight: 700; color: var(--text-muted); background: var(--control-bg, #f3f4f6); cursor: help; }
+.it-hint:hover, .it-hint:focus { color: var(--text-color); }
+
+/* The numbers above the ratings in the evaluation dialog. */
+.it-facts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+.it-fact { flex: 1 1 90px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 8px; }
+.it-fact b { display: block; font-size: 18px; color: var(--text-color); }
+.it-fact span { font-size: 11.5px; color: var(--text-muted); }
+.it-facts-note { font-size: 12px; margin-bottom: 8px; }
+
+/* Score history lines, and the change marks beside scores. */
+.it-spark polyline { stroke: #2563eb; stroke-width: 2; }
+.it-spark circle { fill: #2563eb; }
+.it-change { font-weight: 600; white-space: nowrap; }
+.it-up { color: #15803d; }
+.it-down { color: #b91c1c; }
+.it-flat { color: var(--text-muted); }
+[data-theme="dark"] body[data-route="it-staff-performance"] .it-up { color: #4ade80; }
+[data-theme="dark"] body[data-route="it-staff-performance"] .it-down { color: #f87171; }
+.it-hist-sum { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 4px 14px 8px; }
+.it-hist-chart { padding: 0 8px; }
+.it-hist-note { padding: 4px 14px 10px; font-size: 13px; }
+.it-hist-questions { max-height: 320px; overflow-y: auto; }
+
+/* My To-Do panel: one card per kind of work, each with its own colour, oldest items first. */
+.it-todo-title { display: inline-flex; align-items: center; gap: 8px; }
+.it-todo-total { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #fef3c7; color: #92400e; }
+.it-todo-total-ok { background: #dcfce7; color: #166534; }
+.it-todo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 6px 14px 14px; }
+@media (max-width: 900px) { .it-todo-grid { grid-template-columns: 1fr; } }
+.it-todo-group { --acc: #d97706; --acc-bg: #fffbeb; display: flex; flex-direction: column; min-width: 0; padding: 12px 12px 10px;
+	border: 1px solid var(--border-color); border-top: 3px solid var(--acc); border-radius: 10px; background: linear-gradient(180deg, var(--acc-bg), transparent 70px), var(--card-bg, #fff); }
+.it-todo-red { --acc: #dc2626; --acc-bg: #fef2f2; }
+.it-todo-purple { --acc: #7c3aed; --acc-bg: #f5f3ff; }
+.it-todo-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.it-todo-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 32px; height: 32px; border-radius: 50%;
+	background: color-mix(in srgb, var(--acc) 16%, transparent); color: var(--acc); }
+.it-todo-name { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; line-height: 1.25; }
+.it-todo-hint { font-size: 11.5px; color: var(--text-muted); }
+.it-todo-count { font-size: 24px; font-weight: 700; line-height: 1; color: var(--acc); }
+.it-todo-list { display: flex; flex-direction: column; gap: 4px; }
+.it-todo-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 8px; border-radius: 8px;
+	border: 1px solid transparent; background: var(--subtle-fg, rgba(0, 0, 0, 0.03)); font-size: 12.5px; cursor: pointer; text-decoration: none; color: var(--text-color); }
+.it-todo-row:hover { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 8%, transparent); text-decoration: none; }
+.it-todo-main { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; }
+.it-todo-main .text-muted { white-space: normal; }
+.it-todo-main b { overflow-wrap: anywhere; color: var(--text-color); }
+.it-todo-main .text-muted { font-size: 11.5px; overflow-wrap: anywhere; }
+.it-todo-age { flex: 0 0 auto; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.it-age-ok { background: #dcfce7; color: #166534; }
+.it-age-warn { background: #fef3c7; color: #92400e; }
+.it-age-late { background: #fee2e2; color: #991b1b; }
+.it-todo-more { display: inline-block; margin-top: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; color: var(--acc); }
+.it-todo-none { display: flex; align-items: center; gap: 6px; padding: 8px; font-size: 12.5px; color: var(--text-muted); }
+.it-todo-clear { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 14px 22px; text-align: center; font-size: 13px; }
+.it-todo-clear svg { padding: 10px; box-sizing: content-box; border-radius: 50%; background: #dcfce7; color: #16a34a; margin-bottom: 4px; }
+[data-theme="dark"] body[data-route="it-staff-performance"] .it-todo-group { --acc-bg: color-mix(in srgb, var(--acc) 14%, transparent); }
+[data-theme="dark"] body[data-route="it-staff-performance"] .it-todo-total { background: #3a2f0b; color: #fcd34d; }
+[data-theme="dark"] body[data-route="it-staff-performance"] .it-todo-total-ok,
+[data-theme="dark"] body[data-route="it-staff-performance"] .it-todo-clear svg { background: #12351f; color: #4ade80; }
+[data-theme="dark"] body[data-route="it-staff-performance"] .it-age-ok { background: #12351f; color: #4ade80; }
+[data-theme="dark"] body[data-route="it-staff-performance"] .it-age-warn { background: #3a2f0b; color: #fcd34d; }
+[data-theme="dark"] body[data-route="it-staff-performance"] .it-age-late { background: #3f1515; color: #fca5a5; }
+.it-todo .kpi-box-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.it-nudge { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin: 0 0 10px; padding: 9px 12px;
+	border: 1px solid #fcd34d; border-radius: 8px; background: #fffbeb; color: #92400e; font-size: 13px; }
+.it-nudge a { cursor: pointer; font-weight: 600; }
+.it-nudge-x { font-size: 18px; line-height: 1; text-decoration: none; }
+[data-theme="dark"] body[data-route="it-staff-performance"] .it-nudge { background: #3a2f0b; border-color: #8a6d12; color: #fcd34d; }
+
+/* Team average under a card, and the row under one person in the Performance Report. */
+.it-team { margin-top: 4px; font-size: 12px; color: var(--text-muted); }
+.it-team b { color: var(--text-color); }
+.it-team-row td { color: var(--text-muted); font-style: italic; border-top: 2px solid var(--border-color); }
+
+/* The "View as" menu opens from the page title and drops over the sticky tab bar, so the title must sit above it. */
+body[data-route="it-staff-performance"] .page-head { z-index: 30; }
+
+/* Phone: the tab row scrolls sideways instead of widening the page, the evaluation title wraps, and Frappe's row
+   wrapper may not widen the page. clip, not hidden, so the sticky bar keeps working. */
+body[data-route="it-staff-performance"] .kpi-tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; max-width: 100%; }
+body[data-route="it-staff-performance"] .kpi-tabs::-webkit-scrollbar { display: none; }
+body[data-route="it-staff-performance"] .kpi-tab { flex: 0 0 auto; white-space: nowrap; }
+body[data-route="it-staff-performance"] .kpi-eval-head { flex-wrap: wrap; gap: 8px; }
+body[data-route="it-staff-performance"] .kpi-eval-head > div { min-width: 0; overflow-wrap: anywhere; }
+body[data-route="it-staff-performance"] .page-container { overflow-x: clip; }
+
+/* Dark mode: the evaluation detail name and card values inherit black from the warehouse sheet. */
+[data-theme="dark"] body[data-route="it-staff-performance"] .kpi-eval-title,
+[data-theme="dark"] body[data-route="it-staff-performance"] .kpi-eval-card b,
+[data-theme="dark"] body[data-route="it-staff-performance"] .kpi-eval-head b,
+[data-theme="dark"] body[data-route="it-staff-performance"] .kpi-eval-remarks b { color: var(--text-color) !important; }
