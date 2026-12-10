@@ -23,6 +23,7 @@ class AcEvaluations {
 					<div class="kpi-box kpi-eval-detail"></div>
 				</div>
 			</div>`).appendTo(parent);
+		this.history = new AcScoreHistory({ el: this.$root.find(".it-eval-history")[0] });
 		this.$root.find(".kpi-eval-new").on("click", on_new);
 		this.$root.on("click", ".kpi-eval-item", (e) => this.select($(e.currentTarget).data("name")));
 		this.$root.on("click", ".kpi-eval-edit", () => this.on_edit(this.current));
@@ -43,7 +44,7 @@ class AcEvaluations {
 			if (token === this.token) this.render_summary(data);
 		});
 		this.call("get_evaluation_history").then((people) => {
-			if (token === this.token) this.render_history(people);
+			if (token === this.token) this.history.render(people);
 		});
 		this.call("get_evaluations").then((list) => {
 			if (token !== this.token) return;
@@ -65,37 +66,6 @@ class AcEvaluations {
 		const question_rows = questions.map((q) => `
 			<tr><td>${e(q.question)}</td><td class="num"><b>${q.avg_rating.toFixed(2)}/5</b></td></tr>`);
 		this.$root.find(".it-eval-questions").html(AcUi.table([["Question"], ["Average", true]], question_rows));
-	}
-
-	// One row per person: a small line of their scores over time, the latest score and the change from the one before.
-	render_history(people) {
-		const rows = people.map((p) => {
-			const last = p.points[p.points.length - 1];
-			const before = p.points.length > 1 ? p.points[p.points.length - 2].score : null;
-			const tip = p.points.map((pt) => `${this.period(pt)}: ${pt.score.toFixed(2)}/5`).join("\n");
-			return `<tr><td class="kpi-strong"><span class="it-person">${AcUi.avatar(p.full_name)}${AcUi.esc(p.full_name)}</span></td>
-				<td title="${AcUi.esc(tip)}">${this.sparkline(p.points)}</td><td class="num">${p.points.length}</td>
-				<td>${AcUi.score(last.score)}</td><td class="num">${this.change(last.score, before)}</td></tr>`;
-		});
-		const head = [["Accountant"], ["Scores over time"], ["Evaluations", true], ["Latest"], ["Change", true]];
-		this.$root.find(".it-eval-history").html(rows.length ? AcUi.table(head, rows) : AcUi.empty("No submitted evaluations yet", "Scores appear here once an evaluation is submitted.", ""));
-	}
-
-	// Scores run 0 to 5 up the height. One evaluation shows as a single dot.
-	sparkline(points) {
-		const w = 140, h = 30, pad = 4;
-		const x = (i) => (points.length === 1 ? w / 2 : pad + (i * (w - 2 * pad)) / (points.length - 1));
-		const y = (score) => h - pad - (score / 5) * (h - 2 * pad);
-		const path = points.map((pt, i) => `${x(i).toFixed(1)},${y(pt.score).toFixed(1)}`).join(" ");
-		const dots = points.map((pt, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(pt.score).toFixed(1)}" r="2.5"></circle>`).join("");
-		return `<svg class="ac-spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline points="${path}" fill="none"></polyline>${dots}</svg>`;
-	}
-
-	change(now, before) {
-		if (before == null) return `<span class="text-muted">-</span>`;
-		const diff = Math.round((now - before) * 100) / 100;
-		if (!diff) return `<span class="ac-change ac-flat">=</span>`;
-		return `<span class="ac-change ac-${diff > 0 ? "up" : "down"}">${diff > 0 ? "\u25B2 +" : "\u25BC "}${diff.toFixed(2)}</span>`;
 	}
 
 	render_list(list) {

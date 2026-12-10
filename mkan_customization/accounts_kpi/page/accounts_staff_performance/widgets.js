@@ -143,6 +143,13 @@ class AcUi {
 		return `<table class="kpi-table"><thead><tr>${th}</tr></thead><tbody>${body.join("")}</tbody></table>`;
 	}
 
+	// "Team average 17" under a card, for one person's page. No average (null) shows nothing.
+	static team_line(average, size) {
+		if (average == null) return "";
+		const tip = __("Average per team member ({0} people), same period and project. Colleagues' own numbers are never shown.", [size]);
+		return `<div class="ac-team" title="${AcUi.esc(tip)}">${__("Team average")}: <b>${average}</b></div>`;
+	}
+
 	// A small "?" that explains a number. Hover shows it, a tap shows it as an alert (see the page).
 	static hint(text) {
 		return text ? ` <span class="ac-hint" tabindex="0" title="${AcUi.esc(__(text))}">?</span>` : "";

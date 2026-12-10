@@ -75,3 +75,39 @@ body[data-route="accounts-staff-performance"] .kpi-tab { flex: 0 0 auto; white-s
 body[data-route="accounts-staff-performance"] .kpi-eval-head { flex-wrap: wrap; gap: 8px; }
 body[data-route="accounts-staff-performance"] .kpi-eval-head > div { min-width: 0; overflow-wrap: anywhere; }
 body[data-route="accounts-staff-performance"] .page-container { overflow-x: clip; }
+
+/* The By tables (supplier, customer, entry type ...) and By Project scroll inside their box when the list is long.
+   The header row stays on top (see the sticky header rule borrowed from the IT sheet). */
+.kpi-scroll.ac-by,
+.kpi-scroll.ac-projects { max-height: 340px; overflow-y: auto; }
+
+/* My To-Do panel and the banner above the tabs. */
+.ac-todo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 4px 14px 14px; }
+@media (max-width: 900px) { .ac-todo-grid { grid-template-columns: 1fr; } }
+.ac-todo-head { display: flex; justify-content: space-between; align-items: center; }
+.ac-todo-hint { font-size: 12px; margin-bottom: 6px; }
+.ac-todo-row { display: flex; flex-direction: column; padding: 6px 0; border-top: 1px solid var(--border-color); font-size: 12.5px; }
+.ac-todo-row b { overflow-wrap: anywhere; }
+.ac-todo-more { display: inline-block; margin-top: 6px; font-size: 12.5px; }
+.ac-todo-clear, .ac-todo-none { padding: 6px 14px 14px; font-size: 13px; }
+.ac-todo-none { padding: 6px 0; }
+.ac-nudge { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin: 0 0 10px; padding: 9px 12px;
+	border: 1px solid #fcd34d; border-radius: 8px; background: #fffbeb; color: #92400e; font-size: 13px; }
+.ac-nudge a { cursor: pointer; font-weight: 600; }
+.ac-nudge-x { font-size: 18px; line-height: 1; text-decoration: none; }
+[data-theme="dark"] body[data-route="accounts-staff-performance"] .ac-nudge { background: #3a2f0b; border-color: #8a6d12; color: #fcd34d; }
+
+/* Score History for one person. */
+.ac-hist-sum { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 4px 14px 8px; }
+.ac-hist-chart { padding: 0 8px; }
+.ac-hist-note { padding: 4px 14px 10px; font-size: 13px; }
+.ac-hist-questions { max-height: 320px; overflow-y: auto; }
+
+/* The "View as" menu opens from the page title and drops over the sticky tab bar. The title must sit above the bar,
+   or the bar hides the menu. The bar is under the title, so nothing else overlaps. */
+body[data-route="accounts-staff-performance"] .page-head { z-index: 30; }
+
+/* Team average under a card, and the row under one person in the Performance Report. */
+.ac-team { margin-top: 4px; font-size: 12px; color: var(--text-muted); }
+.ac-team b { color: var(--text-color); }
+.ac-team-row td { color: var(--text-muted); font-style: italic; border-top: 2px solid var(--border-color); }

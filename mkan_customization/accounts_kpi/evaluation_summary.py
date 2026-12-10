@@ -85,6 +85,38 @@ class EvaluationSummary:
 				"name": r["name"], "from_date": str(r["from_date"]), "to_date": str(r["to_date"]),
 				"score": round(float(r["overall_score"] or 0), 2),
 			})
+		questions = self._question_history()
 		for person in people.values():
 			person["points"] = person["points"][-per_user:]
+			person["questions"] = questions.get(person["user"], [])
 		return sorted(people.values(), key=lambda p: p["full_name"].lower())
+
+	def _question_history(self):
+		"""Per person and question: the average of all their ratings, the latest and the one before."""
+		rows = frappe.db.sql(
+			"""
+			SELECT e.accountant AS user, r.question, r.rating
+			FROM `tabAccounts Staff Evaluation Rating` r
+			INNER JOIN `tabAccounts Staff Evaluation` e
+				ON e.name = r.parent AND r.parenttype = 'Accounts Staff Evaluation'
+			WHERE e.docstatus = 1 AND e.accountant IN %(users)s AND r.rating IN ('1', '2', '3', '4', '5')
+			ORDER BY e.to_date, e.from_date, e.name, r.idx
+			""",
+			{"users": self.params["users"]},
+			as_dict=True,
+		)
+		ratings = {}
+		for r in rows:
+			ratings.setdefault(r["user"], {}).setdefault(r["question"], []).append(int(r["rating"]))
+		return {
+			user: [
+				{
+					"question": question,
+					"average": round(sum(values) / len(values), 2),
+					"latest": values[-1],
+					"previous": values[-2] if len(values) > 1 else None,
+				}
+				for question, values in by_question.items()
+			]
+			for user, by_question in ratings.items()
+		}

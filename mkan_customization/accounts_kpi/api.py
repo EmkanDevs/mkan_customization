@@ -4,11 +4,11 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from mkan_customization.accounts_kpi import evaluations, export, scope, sources, summary
+from mkan_customization.accounts_kpi import evaluations, export, scope, sources, summary, todo
 from mkan_customization.accounts_kpi.attention import Attention
 from mkan_customization.accounts_kpi.documents import Documents
 from mkan_customization.accounts_kpi.evaluation_summary import EvaluationSummary
-from mkan_customization.accounts_kpi.overview import Overview
+from mkan_customization.accounts_kpi.overview import Overview, team_average
 from mkan_customization.accounts_kpi.scope import MANAGER_ROLE, STAFF_ROLE
 
 ALLOWED_ROLES = (STAFF_ROLE, MANAGER_ROLE, "System Manager")
@@ -39,6 +39,12 @@ def get_dashboard(filters=None):
 @frappe.whitelist()
 def get_staff(filters=None):
 	return Overview(_resolve(filters)).staff_rows()
+
+
+@frappe.whitelist()
+def get_team_average(filters=None):
+	"""Average per team member, for the comparison on a person's page. Never a colleague's own numbers."""
+	return team_average(_resolve(filters))
 
 
 @frappe.whitelist()
@@ -107,6 +113,20 @@ def get_attention(filters=None):
 @frappe.whitelist()
 def get_attention_rows(filters=None, kind="pending", limit=10, offset=0, search=None):
 	return Attention(_resolve(filters)).rows(kind, _limit(limit), _offset(offset), search)
+
+
+@frappe.whitelist()
+def get_todo(filters=None):
+	"""The oldest documents a person has to deal with: old drafts, cancelled ones, ones with no project."""
+	ctx = _resolve(filters)
+	return todo.get_todo(ctx)
+
+
+@frappe.whitelist()
+def get_nudges(view_as=None):
+	"""A short warning for a person looking at their own records. None for anyone else."""
+	ctx = _resolve({"view_as": view_as})
+	return todo.get_nudges(ctx)
 
 
 @frappe.whitelist()

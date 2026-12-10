@@ -7,9 +7,11 @@ try {
 {% include "mkan_customization/accounts_kpi/page/accounts_staff_performance/widgets.js" %}
 {% include "mkan_customization/accounts_kpi/page/accounts_staff_performance/side_panel.js" %}
 {% include "mkan_customization/accounts_kpi/page/accounts_staff_performance/records_view.js" %}
+{% include "mkan_customization/accounts_kpi/page/accounts_staff_performance/todo_view.js" %}
 {% include "mkan_customization/accounts_kpi/page/accounts_staff_performance/dashboard_view.js" %}
 {% include "mkan_customization/accounts_kpi/page/accounts_staff_performance/performance_view.js" %}
 {% include "mkan_customization/accounts_kpi/page/accounts_staff_performance/attention_view.js" %}
+{% include "mkan_customization/accounts_kpi/page/accounts_staff_performance/score_history.js" %}
 {% include "mkan_customization/accounts_kpi/page/accounts_staff_performance/evaluations_view.js" %}
 {% include "mkan_customization/accounts_kpi/page/accounts_staff_performance/evaluation_dialog.js" %}
 
@@ -57,6 +59,12 @@ class AcPage {
 		this.apply_view().then(() => this.refresh());
 	}
 
+	// The banner is for a person looking at their own records. It ignores the filters, so it does not flicker with them.
+	load_nudge() {
+		if (!this.filters.locked) return this.nudge.show(null);
+		frappe.xcall(AC_API + "get_nudges", { view_as: this.view_as }).then((nudges) => this.nudge.show(nudges));
+	}
+
 	// While the page waits for data, old content dims and empty boxes shimmer. A short delay avoids a flash on fast loads.
 	busy(change) {
 		this.inflight = Math.max(0, (this.inflight || 0) + change);
@@ -100,7 +108,8 @@ class AcPage {
 
 	apply_view() {
 		this.views.evaluations.set_can_evaluate(this.context.can_evaluate && this.view_as !== "Accounts User");
-		return this.filters.set_user_locked(this.view_as === "Accounts User" || this.context.is_staff_only);
+		const locked = this.filters.set_user_locked(this.view_as === "Accounts User" || this.context.is_staff_only);
+		return locked.then(() => this.load_nudge());
 	}
 
 	// Open the records behind a number: pick the user, switch to the Dashboard, then load it with the choice.
@@ -124,10 +133,17 @@ class AcPage {
 		};
 		const pane = (key) => this.$body.find(`.kpi-tab-${key}`).empty();
 		this.views = {
-			dashboard: new AcDashboard({ parent: pane("dashboard"), call, sources: this.context.sources }),
+			dashboard: new AcDashboard({
+				parent: pane("dashboard"),
+				call,
+				sources: this.context.sources,
+				personal: () => !!this.filters.value("accountant"),
+				on_drill: (drill) => this.open_drill(drill),
+			}),
 			performance: new AcPerformance({
 				parent: pane("performance"),
 				fetch: () => call("get_staff"),
+				fetch_team: () => (this.filters.value("accountant") ? call("get_team_average") : Promise.resolve(null)),
 				sources: this.context.sources,
 				on_pick_user: (user) => this.filters.pick_user(user),
 				on_drill: (drill) => this.open_drill(drill),
@@ -154,6 +170,7 @@ class AcPage {
 		const panes = AC_TABS.map(([key], i) => `<div class="kpi-tab-${key}" ${i ? 'style="display:none"' : ""}></div>`).join("");
 		this.$body = $(`
 			<div class="kpi-page">
+				<div class="ac-nudge-slot"></div>
 				<div class="it-sentinel"></div>
 				<div class="it-sticky">
 					<div class="kpi-tabs">${tabs}</div>
@@ -162,6 +179,10 @@ class AcPage {
 				${panes}
 			</div>
 		`).appendTo(this.page.main);
+		this.nudge = new AcNudge({
+			parent: this.$body.find(".ac-nudge-slot"),
+			on_show: () => this.open_drill({ tab: "attention", kind: "pending" }),
+		});
 		this.setup_sticky();
 		this.setup_count_up();
 		this.$body.on("click", ".it-empty-reset", () => this.filters.reset());

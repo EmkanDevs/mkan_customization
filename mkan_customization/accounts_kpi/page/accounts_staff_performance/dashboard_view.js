@@ -9,8 +9,9 @@ const AC_CARD_HINT = "Documents created by the team and posted in the period. Ca
 const AC_MEASURES = [["documents", "Documents"], ["amount", "Amount"]];
 
 class AcDashboard {
-	constructor({ parent, call, sources }) {
+	constructor({ parent, call, sources, personal, on_drill }) {
 		this.call = call; // (method, args) -> Promise, used by the record views
+		this.personal = personal; // () -> true when the page shows one person
 		this.sources = sources;
 		this.detail = sources[0].key;
 		this.detail_opts = {};
@@ -20,6 +21,7 @@ class AcDashboard {
 		const panes = sources.map((s) => `<div class="it-detail-pane" data-detail="${s.key}" style="display:none"></div>`).join("");
 		this.$root = $(`
 			<div>
+				<div class="ac-todo-slot"></div>
 				<div class="kpi-cards ac-summary"></div>
 				<div class="ac-compare-note text-muted"></div>
 				<div class="kpi-grid-2">
@@ -34,6 +36,7 @@ class AcDashboard {
 				</div>
 				${panes}
 			</div>`).appendTo(parent);
+		this.todo = new AcTodo({ parent: this.$root.find(".ac-todo-slot"), call, personal, on_drill });
 		this.build_views();
 		["type", "group", "measure"].forEach((key) =>
 			this.$root.on("change", `.it-chart-${key}`, (e) => this.set_chart(key, e.target.value)));
@@ -57,8 +60,11 @@ class AcDashboard {
 
 	load() {
 		const token = (this.token = (this.token || 0) + 1);
-		this.call("get_dashboard").then((data) => {
-			if (token === this.token) this.render(data);
+		this.todo.load();
+		// On one person's page, the team average is fetched with the cards so they appear together.
+		const team = this.personal() ? this.call("get_team_average") : Promise.resolve(null);
+		Promise.all([this.call("get_dashboard"), team]).then(([data, avg]) => {
+			if (token === this.token) this.render(data, avg && avg.available ? avg : null);
 		});
 		this.show_detail(this.detail, this.detail_opts);
 		this.detail_opts = {};
@@ -80,9 +86,9 @@ class AcDashboard {
 		if (scroll) this.$root.find(".it-detail-head")[0].scrollIntoView({ behavior: "smooth", block: "start" });
 	}
 
-	render({ types, trend, previous }) {
+	render({ types, trend, previous }, team = null) {
 		const by_key = Object.fromEntries(this.sources.map((s) => [s.key, s]));
-		this.render_cards(types, by_key, previous);
+		this.render_cards(types, by_key, previous, team);
 		this.render_type_bars(types, by_key);
 		this.trend = trend;
 		this.sync_controls();
@@ -91,7 +97,7 @@ class AcDashboard {
 
 	// One card per document type: the count, the amount under it, the change against the previous period,
 	// and the average days a submitted document took.
-	render_cards(types, by_key, previous) {
+	render_cards(types, by_key, previous, team) {
 		const fmt = (d) => moment(d).format("DD MMM YYYY");
 		const range = `${fmt(previous.from_date)} ${__("to")} ${fmt(previous.to_date)}`;
 		this.$root.find(".ac-compare-note").text(
@@ -102,7 +108,7 @@ class AcDashboard {
 			const sub = `${AcUi.money(t.amount, 0)} ${__(s.amount_label)}`;
 			const tip = `${__("Previous period")} (${range}): ${t.prev_docs}`;
 			const days = t.avg_days == null ? "" : `<span class="ac-days" title="${__("Average days to submit")}">${t.avg_days} ${__("days to submit")}</span>`;
-			const extra = `<div class="ac-card-foot">${AcUi.change(t.docs, t.prev_docs, tip)}${days}${AcUi.hint(AC_CARD_HINT)}</div>`;
+			const extra = `<div class="ac-card-foot">${AcUi.change(t.docs, t.prev_docs, tip)}${days}${AcUi.hint(AC_CARD_HINT)}</div>${AcUi.team_line(team && team.types[t.key].docs, team && team.size)}`;
 			return AcUi.stat(s.title, t.docs, sub, s.colour, { kind: t.key }, "doc", extra);
 		}).join(""));
 	}

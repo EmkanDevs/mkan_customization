@@ -5,8 +5,39 @@ from frappe.utils import add_days, date_diff
 from mkan_customization.accounts_kpi.attention import Attention
 from mkan_customization.accounts_kpi.documents import Documents, average_days
 from mkan_customization.accounts_kpi.evaluation_summary import EvaluationSummary
-from mkan_customization.accounts_kpi.scope import full_names, users_in_scope
+from mkan_customization.accounts_kpi.scope import full_names, team, users_in_scope
 from mkan_customization.accounts_kpi.sources import SOURCES
+
+
+# A team average of fewer people would let a person work out a colleague's number from it.
+MIN_TEAM_FOR_AVERAGE = 3
+
+
+def team_average(ctx):
+	"""The average per team member for the same period and project, so a person can see where they stand.
+
+	Only the average leaves this function, never a colleague's row. It is hidden for a team that is too small.
+	"""
+	members = team()
+	if len(members) < MIN_TEAM_FOR_AVERAGE:
+		return {"available": False, "size": len(members)}
+	filters = frappe._dict(ctx["filters"])
+	filters.accountant = None
+	rows = Overview({**ctx, "filters": filters, "allowed_users": members}).staff_rows()
+
+	def mean(values):
+		return round(sum(values) / len(members), 1)
+
+	return {
+		"available": True,
+		"size": len(members),
+		"types": {key: {"docs": mean([r["types"][key]["docs"] for r in rows]), "amount": mean([r["types"][key]["amount"] for r in rows])}
+			for key in rows[0]["types"]},
+		"total_docs": mean([r["total_docs"] for r in rows]),
+		"total_drafts": mean([r["total_drafts"] for r in rows]),
+		"cancelled": mean([r["cancelled"] for r in rows]),
+		"no_project": mean([r["no_project"] for r in rows]),
+	}
 
 
 class Overview:
