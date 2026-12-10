@@ -183,6 +183,7 @@ doc_events = {
     "Expense Claim":{
         "validate":"mkan_customization.mkan_customization.doc_events.expense_claim.validate",
         "on_cancel":"mkan_customization.mkan_customization.doc_events.expense_claim.on_cancel",
+        "on_submit":"mkan_customization.cms_integration.webhook.on_expense_claim_submit",
     },
     "Supplier Quotation":{
         "on_cancel":"mkan_customization.mkan_customization.doc_events.supplier_quotation.on_cancel"
@@ -192,6 +193,7 @@ doc_events = {
     },
     "Payment Entry":{
         "on_update": "mkan_customization.mkan_customization.doc_events.payment_entry.on_update",
+        "on_submit": "mkan_customization.cms_integration.webhook.on_payment_entry",
         "validate": [
             "mkan_customization.mkan_customization.doc_events.accounting_dimension_validation.validate",
             "mkan_customization.mkan_customization.doc_events.project_dimension_validation.validate",
@@ -235,6 +237,7 @@ doc_events = {
     #     "on_submit": "mkan_customization.mkan_customization.doc_events.blanket_order.on_submit"
     # },
     "Journal Entry": {
+        "on_submit": "mkan_customization.cms_integration.webhook.on_journal_entry",
         "before_validate": "mkan_customization.mkan_customization.doc_events.journal_entry.before_validate",
         "validate": [
             "mkan_customization.mkan_customization.doc_events.accounting_dimension_validation.validate",
@@ -284,6 +287,10 @@ doc_events = {
 # ---------------
 
 scheduler_events = {
+    "cron": {
+        "*/15 * * * *": ["mkan_customization.cms_integration.sync.run_scheduled_fetch"],
+        "*/10 * * * *": ["mkan_customization.cms_integration.sync.retry_failed"],
+    },
     # "all": [
 	# 	"mkan_customization.mkan_customization.doctype.lodge_available_rooms.lodge_available_rooms.update_room_capacities",
     #     "mkan_customization.mkan_customization.doc_events.payment_request.update_payment_entry_count_in_request",
@@ -390,7 +397,7 @@ override_whitelisted_methods = {
 fixtures = [
     {
         "dt": "Custom Field",
-        "filters": {"module": ["in", ["Mkan Customization"]]},
+        "filters": {"module": ["in", ["Mkan Customization", "CMS Integration"]]},
     },
     {
         "dt": "Property Setter",

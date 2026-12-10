@@ -1,0 +1,200 @@
+{
+ "actions": [],
+ "creation": "2026-12-10 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "connection_section",
+  "base_url",
+  "api_key",
+  "timeout",
+  "fetch_interval",
+  "column_break_conn",
+  "last_fetch_on",
+  "last_fetch_result",
+  "claim_section",
+  "company",
+  "create_stage",
+  "default_expense_type",
+  "default_cost_center",
+  "default_expense_account",
+  "payable_account",
+  "column_break_claim",
+  "vat_account_head",
+  "new_claim_status",
+  "posted_status",
+  "paid_status",
+  "map_section",
+  "expense_code_map"
+ ],
+ "fields": [
+  {
+   "default": "0",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled"
+  },
+  {
+   "fieldname": "connection_section",
+   "fieldtype": "Section Break",
+   "label": "Connection"
+  },
+  {
+   "default": "https://apps.saadalessa.com/init/CMS/Exposed_Accounts/",
+   "fieldname": "base_url",
+   "fieldtype": "Data",
+   "label": "Base URL",
+   "reqd": 1
+  },
+  {
+   "fieldname": "api_key",
+   "fieldtype": "Password",
+   "label": "API Key (x-api-key)"
+  },
+  {
+   "default": "30",
+   "fieldname": "timeout",
+   "fieldtype": "Int",
+   "label": "Timeout (seconds)"
+  },
+  {
+   "default": "15",
+   "description": "Minimum minutes between scheduled fetches. The scheduler checks every 15 minutes.",
+   "fieldname": "fetch_interval",
+   "fieldtype": "Int",
+   "label": "Fetch Interval (minutes)"
+  },
+  {
+   "fieldname": "column_break_conn",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "last_fetch_on",
+   "fieldtype": "Datetime",
+   "label": "Last Fetch On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_fetch_result",
+   "fieldtype": "Small Text",
+   "label": "Last Fetch Result",
+   "read_only": 1
+  },
+  {
+   "fieldname": "claim_section",
+   "fieldtype": "Section Break",
+   "label": "Expense Claim Defaults"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company"
+  },
+  {
+   "default": "Draft",
+   "description": "Draft: always create draft. Approved and Submitted: always submit as approved. Follow CMS Approver: submit only when CMS gives an Approved By, else draft. Check the real API stage before changing this.",
+   "fieldname": "create_stage",
+   "fieldtype": "Select",
+   "label": "Create Expense Claim As",
+   "options": "Draft\nApproved and Submitted\nFollow CMS Approver"
+  },
+  {
+   "description": "Used when a CMS Expense Code is not in the map below.",
+   "fieldname": "default_expense_type",
+   "fieldtype": "Link",
+   "label": "Default Expense Claim Type",
+   "options": "Expense Claim Type"
+  },
+  {
+   "fieldname": "default_cost_center",
+   "fieldtype": "Link",
+   "label": "Default Cost Center",
+   "options": "Cost Center"
+  },
+  {
+   "fieldname": "column_break_claim",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Account used for the VAT amount on each expense row.",
+   "fieldname": "vat_account_head",
+   "fieldtype": "Link",
+   "label": "VAT Account Head",
+   "options": "Account"
+  },
+  {
+   "description": "Only import claims with this Current Status. Leave empty to import all claims not yet imported.",
+   "fieldname": "new_claim_status",
+   "fieldtype": "Data",
+   "label": "Import Only CMS Status"
+  },
+  {
+   "default": "Posted",
+   "fieldname": "posted_status",
+   "fieldtype": "Data",
+   "label": "Status After Import"
+  },
+  {
+   "default": "Paid",
+   "fieldname": "paid_status",
+   "fieldtype": "Data",
+   "label": "Status After Payment"
+  },
+  {
+   "fieldname": "map_section",
+   "fieldtype": "Section Break",
+   "label": "Expense Code Map"
+  },
+  {
+   "fieldname": "expense_code_map",
+   "fieldtype": "Table",
+   "label": "Expense Code Map",
+   "options": "CMS Expense Code Map",
+   "description": "Claims whose Expense Code has no Expense Claim Type here (and no default type) are skipped and logged."
+  },
+  {
+   "description": "Used when the Expense Code Map row has no Expense Account. Needed because the Expense Claim Types have no default account for the company.",
+   "fieldname": "default_expense_account",
+   "fieldtype": "Link",
+   "label": "Default Expense Account",
+   "options": "Account"
+  },
+  {
+   "description": "Credit account for the employee payable of each claim. If empty, the Company's Default Expense Claim Payable Account is used.",
+   "fieldname": "payable_account",
+   "fieldtype": "Link",
+   "label": "Payable Account",
+   "options": "Account"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-10 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "CMS Integration",
+ "name": "CMS Integration Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Accounts Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

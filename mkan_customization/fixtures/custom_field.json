@@ -6368,7 +6368,6 @@
   "options": null,
   "permlevel": 0,
   "placeholder": null,
-  "precision": "",
   "print_hide": 0,
   "print_hide_if_no_value": 0,
   "print_width": null,
@@ -14826,5 +14825,90 @@
   "translatable": 0,
   "unique": 0,
   "width": null
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Expense Claim",
+  "module": "CMS Integration",
+  "fieldname": "cms_section",
+  "fieldtype": "Section Break",
+  "label": "CMS Integration",
+  "insert_after": "remark",
+  "name": "Expense Claim-cms_section",
+  "collapsible": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Expense Claim",
+  "module": "CMS Integration",
+  "fieldname": "cms_claim_id",
+  "fieldtype": "Data",
+  "label": "CMS Claim ID",
+  "insert_after": "cms_section",
+  "name": "Expense Claim-cms_claim_id",
+  "read_only": 1,
+  "unique": 1,
+  "search_index": 1,
+  "no_copy": 1,
+  "in_standard_filter": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Expense Claim",
+  "module": "CMS Integration",
+  "fieldname": "cms_status",
+  "fieldtype": "Data",
+  "label": "CMS Status",
+  "insert_after": "cms_claim_id",
+  "name": "Expense Claim-cms_status",
+  "read_only": 1,
+  "no_copy": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Expense Claim",
+  "module": "CMS Integration",
+  "fieldname": "cms_col",
+  "fieldtype": "Column Break",
+  "label": "",
+  "insert_after": "cms_status",
+  "name": "Expense Claim-cms_col"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Expense Claim",
+  "module": "CMS Integration",
+  "fieldname": "cms_posted_synced",
+  "fieldtype": "Check",
+  "label": "Posted Sent to CMS",
+  "insert_after": "cms_col",
+  "name": "Expense Claim-cms_posted_synced",
+  "read_only": 1,
+  "no_copy": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Expense Claim",
+  "module": "CMS Integration",
+  "fieldname": "cms_paid_synced",
+  "fieldtype": "Check",
+  "label": "Paid Sent to CMS",
+  "insert_after": "cms_posted_synced",
+  "name": "Expense Claim-cms_paid_synced",
+  "read_only": 1,
+  "no_copy": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Expense Claim",
+  "module": "CMS Integration",
+  "fieldname": "cms_sync_attempts",
+  "fieldtype": "Int",
+  "label": "CMS Sync Attempts",
+  "insert_after": "cms_paid_synced",
+  "name": "Expense Claim-cms_sync_attempts",
+  "read_only": 1,
+  "no_copy": 1,
+  "default": "0"
  }
 ]
