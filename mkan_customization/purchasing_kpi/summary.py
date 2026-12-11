@@ -39,7 +39,7 @@ LAYOUT = {
 		"items", ["item_code", "item_name", "qty", "rate", "ordered_qty", "project"],
 	),
 	"PO Invoice Acknowledgement": (
-		["created_by", "custom_created_by_name", "custom_created_on", "acknowledgement", "acknowledged_by",
+		["created_by", "custom_created_by_name", "acknowledgement", "acknowledged_by",
 			"custom_acknowledged_by_name", "custom_acknowledged_on"],
 		"po_acknowledgement", ["purchase_order", "supplier_name", "total_amount", "supplier_invoice_no", "supplier_invoice_date"],
 	),

@@ -248,7 +248,7 @@ BLANKET_ORDER = f"""
 
 # Not submittable. qty is the number of purchase orders on the acknowledgement, amount their total.
 PO_INVOICE_ACK = f"""
-	SELECT t.name, t.owner, t.creation, t.modified, COALESCE(DATE(t.custom_created_on), DATE(t.creation)) AS posting_date,
+	SELECT t.name, t.owner, t.creation, t.modified, DATE(t.creation) AS posting_date,
 		1 AS docstatus,
 		COALESCE((SELECT GROUP_CONCAT(DISTINCT NULLIF(r.supplier_name, '') SEPARATOR ', ')
 			FROM `tabPurchase Order Reference` r WHERE r.parent = t.name), '{NOT_SET}') AS title,
