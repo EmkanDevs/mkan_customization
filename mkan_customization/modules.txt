@@ -2,3 +2,4 @@ Mkan Customization
 Warehouse KPI
 IT KPI
 Accounts KPI
+Purchasing KPI
