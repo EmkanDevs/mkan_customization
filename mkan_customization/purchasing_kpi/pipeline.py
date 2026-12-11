@@ -34,9 +34,12 @@ REACHED = {
 }
 SEARCH_COLUMNS = ["u.name LIKE @P@", "u.title LIKE @P@", "u.project LIKE @P@", projects.search_clause("u.project")]
 
-# One date per step: the first live document of that kind that names the request on a line.
-_STEP = """(SELECT MIN(d.{date}) FROM `tab{doctype}` d WHERE d.docstatus < 2 {owner}
-	AND EXISTS (SELECT 1 FROM `tab{item}` i WHERE i.parent = d.name AND i.material_request = x.name))"""
+# One date per step: the first live document of that kind that names the request on a line. Grouped once per
+# step and joined, because a lookup per request scans every RFQ line (RFQ Item.material_request has no index).
+_STEP = """LEFT JOIN (SELECT i.material_request, MIN(d.transaction_date) AS step_date
+	FROM `tab{item}` i INNER JOIN `tab{doctype}` d ON d.name = i.parent
+	WHERE d.docstatus < 2 AND IFNULL(i.material_request, '') != '' {owner}
+	GROUP BY i.material_request) {alias} ON {alias}.material_request = x.name"""
 _STEPS = {
 	"rfq_date": ("Request for Quotation", "Request for Quotation Item"),
 	"sq_date": ("Supplier Quotation", "Supplier Quotation Item"),
@@ -64,7 +67,8 @@ class Pipeline:
 				AVG(GREATEST(DATEDIFF(p.rfq_date, p.posting_date), 0)) AS days_to_rfq,
 				AVG(GREATEST(DATEDIFF(p.sq_date, p.rfq_date), 0)) AS days_to_quotation,
 				AVG(GREATEST(DATEDIFF(p.po_date, p.sq_date), 0)) AS days_to_order,
-				AVG(GREATEST(DATEDIFF(p.po_date, p.posting_date), 0)) AS days_total
+				AVG(GREATEST(DATEDIFF(p.po_date, p.posting_date), 0)) AS days_total,
+				{", ".join(f"SUM(p.stage = '{key}') AS at_{key}" for key in STAGE_KEYS)}
 			FROM ({self._base()}) p
 			""",
 			self.params,
@@ -75,15 +79,11 @@ class Pipeline:
 		return {
 			"total": reached[0],
 			"stages": [
-				{"key": key, "label": label, "sub": sub, "reached": reached[i], "at": self._at(key)}
+				{"key": key, "label": label, "sub": sub, "reached": reached[i], "at": int(row[f"at_{key}"] or 0)}
 				for i, (key, label, sub) in enumerate(STAGES)
 			],
 			"days": {k: _round(row[k]) for k in ("days_to_rfq", "days_to_quotation", "days_to_order", "days_total")},
 		}
-
-	def _at(self, key):
-		"""How many requests are at this step now (reached it, not the next one)."""
-		return int(frappe.db.sql(f"SELECT COUNT(*) FROM ({self._base()}) p WHERE p.stage = %(stage)s", {**self.params, "stage": key})[0][0])
 
 	def rows(self, stage="open", limit=10, offset=0, search=None):
 		"""One page of requests. stage is a step (the requests that reached it), "open" (not ordered yet) or "all"."""
@@ -116,17 +116,18 @@ class Pipeline:
 		"""One row per request of the period with the date of each step and the step it is at."""
 		source = sources.BY_KEY["material_request"]
 		owner = "AND d.owner IN %(users)s" if self.buyer_only else ""
-		steps = ", ".join(
-			f"{_STEP.format(date='transaction_date', doctype=doctype, item=item, owner=owner)} AS {column}"
-			for column, (doctype, item) in _STEPS.items()
+		columns = ", ".join(f"{column}.step_date AS {column}" for column in _STEPS)
+		joins = "\n".join(
+			_STEP.format(doctype=doctype, item=item, owner=owner, alias=column) for column, (doctype, item) in _STEPS.items()
 		)
 		project = f"AND {source.match('project')}" if self.project else ""
 		return f"""
 			SELECT s.*, CASE WHEN s.po_date IS NOT NULL THEN 'ordered' WHEN s.sq_date IS NOT NULL THEN 'quotation'
 				WHEN s.rfq_date IS NOT NULL THEN 'rfq' ELSE 'requested' END AS stage
 			FROM (
-				SELECT x.name, x.title, x.project, x.posting_date, x.qty, {steps}
+				SELECT x.name, x.title, x.project, x.posting_date, x.qty, {columns}
 				FROM ({source.base}) x
+				{joins}
 				WHERE x.posting_date BETWEEN %(from_date)s AND %(to_date)s AND x.docstatus < 2 {project}
 			) s
 		"""
