@@ -19,6 +19,8 @@ body[data-route="purchasing-staff-performance"] .kpi-tab, body[data-route="purch
 /* Filter bar and boxes: rounded, lifted off the page */
 body[data-route="purchasing-staff-performance"] .kpi-filters,
 body[data-route="purchasing-staff-performance"] .kpi-box { border-radius: var(--pu-radius); box-shadow: var(--pu-shadow); border-color: transparent; overflow: hidden; }
+/* The filter bar must not clip: the Buyer and Project lists drop out of it, and must sit above the cards below */
+body[data-route="purchasing-staff-performance"] .kpi-filters { overflow: visible; position: relative; z-index: 20; }
 body[data-route="purchasing-staff-performance"] .kpi-box-title { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; letter-spacing: -.005em; }
 body[data-route="purchasing-staff-performance"] .kpi-box-title::before { content: ""; width: 4px; height: 18px; border-radius: 4px; background: linear-gradient(180deg, #3b82f6, #7c3aed); flex-shrink: 0; }
 body[data-route="purchasing-staff-performance"] .kpi-box-title > span:first-child { flex: 0 1 auto; }
