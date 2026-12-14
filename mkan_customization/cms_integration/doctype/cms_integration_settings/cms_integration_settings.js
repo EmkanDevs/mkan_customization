@@ -3,6 +3,7 @@ frappe.ui.form.on("CMS Integration Settings", {
 		frm.add_custom_button(__("Test Connection"), () => {
 			frappe.call({
 				method: "mkan_customization.cms_integration.sync.test_connection",
+				type: "GET",
 				freeze: true,
 				callback: (r) => frappe.msgprint(r.message),
 			});

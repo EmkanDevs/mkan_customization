@@ -15,7 +15,6 @@
   "last_fetch_result",
   "claim_section",
   "company",
-  "create_stage",
   "default_expense_type",
   "default_cost_center",
   "default_expense_account",
@@ -85,6 +84,7 @@
   {
    "fieldname": "claim_section",
    "fieldtype": "Section Break",
+   "description": "New claims are always created as Drafts. Review, submit and pay them in ERPNext. Paid is sent to CMS only after a claim is submitted and paid.",
    "label": "Expense Claim Defaults"
   },
   {
@@ -92,14 +92,6 @@
    "fieldtype": "Link",
    "label": "Company",
    "options": "Company"
-  },
-  {
-   "default": "Draft",
-   "description": "Draft: always create draft. Approved and Submitted: always submit as approved. Follow CMS Approver: submit only when CMS gives an Approved By, else draft. Check the real API stage before changing this.",
-   "fieldname": "create_stage",
-   "fieldtype": "Select",
-   "label": "Create Expense Claim As",
-   "options": "Draft\nApproved and Submitted\nFollow CMS Approver"
   },
   {
    "description": "Used when a CMS Expense Code is not in the map below.",
@@ -164,7 +156,7 @@
    "options": "Account"
   },
   {
-   "description": "Credit account for the employee payable of each claim. If empty, the Company's Default Expense Claim Payable Account is used.",
+   "description": "Credit account for the employee payable of each claim. Claims are always imported as Drafts, so this is only filled in on the draft and used when the user submits it. If empty, the Company's Default Expense Claim Payable Account is used.",
    "fieldname": "payable_account",
    "fieldtype": "Link",
    "label": "Payable Account",

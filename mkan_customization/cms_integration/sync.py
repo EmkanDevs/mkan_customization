@@ -5,6 +5,9 @@ from frappe import _
 from frappe.utils import add_to_date, cint, flt, get_datetime, getdate, now_datetime, nowdate
 
 from frappe.integrations.utils import create_request_log
+from frappe.utils.background_jobs import is_job_enqueued
+from frappe.utils.file_lock import LockTimeoutError
+from frappe.utils.synchronization import filelock
 
 from mkan_customization.cms_integration.api_client import CMSAPIError, get_settings, request
 
@@ -99,8 +102,56 @@ def clear_skip_logs(claim_id):
 		frappe.db.set_value("Integration Request", name, "status", "Completed")
 
 
+def log_imported(claim_id, expense_claim):
+	"""Remember that a CMS claim was imported, so deleting the Draft does not import it again.
+
+	No reference fields are set, so the log does not block deleting the Expense Claim.
+	To import a claim again, delete its "Imported Claim" Integration Request first.
+	"""
+	create_request_log(
+		data={"expense_claim": expense_claim},
+		service_name="CMS Exposed Accounts",
+		request_description="Imported Claim",
+		request_id=claim_id,
+		status="Completed",
+	)
+
+
+def already_imported(claim_id):
+	return bool(
+		frappe.db.exists("Expense Claim", {"cms_claim_id": claim_id})
+		or frappe.db.exists(
+			"Integration Request",
+			{"integration_request_service": "CMS Exposed Accounts", "request_description": "Imported Claim",
+			 "request_id": claim_id},
+		)
+	)
+
+
 def vat_rate(ex_vat, vat):
 	return round(flt(vat) / flt(ex_vat) * 100, 9) if flt(ex_vat) else 0
+
+
+def get_project(code):
+	"""Match the CMS 'ERP Next Code' to a Project by name, then by Contract Number.
+
+	Returns (project, note). An empty code gives no project and no note. A code that
+	matches nothing gives no project and a note for the claim remark, the claim is
+	still imported.
+	"""
+	code = str(code).strip() if code is not None else ""
+	if not code:
+		return None, None
+	project = frappe.db.get_value("Project", {"name": code}, "name")
+	if not project:
+		matches = frappe.get_all("Project", {"custom_project_code": code}, pluck="name", limit=2)
+		if len(matches) == 1:
+			project = matches[0]
+		elif len(matches) > 1:
+			return None, _("CMS ERP Next Code {0} matches more than one Project, project left empty.").format(code)
+	if project:
+		return project, None
+	return None, _("CMS ERP Next Code {0} matches no Project, project left empty.").format(code)
 
 
 # ---------------------------------------------------------------- create
@@ -126,10 +177,6 @@ def create_expense_claim(claim_id, lines, settings):
 		approver_emp = get_employee(approver_email, approved_by)
 		approver = frappe.db.get_value("Employee", approver_emp, "user_id") if approver_emp else None
 
-	approved = bool(approver_email or _g(first, "Approved By"))
-	stage = settings.create_stage or "Draft"
-	submit = stage == "Approved and Submitted" or (stage == "Follow CMS Approver" and approved)
-
 	doc = frappe.new_doc("Expense Claim")
 	doc.employee = employee
 	doc.company = company
@@ -140,15 +187,20 @@ def create_expense_claim(claim_id, lines, settings):
 	doc.payable_account = settings.payable_account or frappe.get_cached_value(
 		"Company", company, "default_expense_claim_payable_account"
 	)
-	if submit and not doc.payable_account:
-		raise frappe.ValidationError(_("Payable Account is not set in CMS Integration Settings"))
-	doc.approval_status = "Approved" if submit else "Draft"
+	# Always a Draft: the user reviews, submits and pays it in ERPNext
+	doc.approval_status = "Draft"
 	doc.remark = _("Imported from CMS claim {0}. Submitted by {1}, approved by {2}.").format(
 		claim_id, submitted_by or email, approved_by or approver_email or "-"
 	)
 
 	expected_total = 0
+	project_notes = []
+	row_projects = []
 	for line in lines:
+		project, note = get_project(_g(line, "ERP Next Code"))
+		row_projects.append(project)
+		if note and note not in project_notes:
+			project_notes.append(note)
 		code = str(_g(line, "Expense Code") or "").strip()
 		mapped = code_map.get(code.lower())
 		expense_type = mapped.expense_claim_type if mapped else settings.default_expense_type
@@ -170,11 +222,18 @@ def create_expense_claim(claim_id, lines, settings):
 				"sanctioned_amount": ex_vat,
 				"cost_center": (mapped.cost_center if mapped and mapped.cost_center else None)
 				or settings.default_cost_center,
+				"project": project,
 			},
 		)
 		# The custom field has a fixed default account from another company, so set it after append
 		row.custom_account_head = settings.vat_account_head if vat else ""
 		row.custom_rate = vat_rate(ex_vat, vat) if vat else 0
+
+	# Header project only when every row has the same project
+	if row_projects and row_projects[0] and len(set(row_projects)) == 1:
+		doc.project = row_projects[0]
+	if project_notes:
+		doc.remark = f"{doc.remark} {' '.join(project_notes)}"
 
 	frappe.db.savepoint("cms_claim")
 	try:
@@ -194,8 +253,6 @@ def create_expense_claim(claim_id, lines, settings):
 				"remark",
 				f"{doc.remark} CMS total {expected_total}, ERPNext total {doc.grand_total} (VAT rounding).",
 			)
-		if submit:
-			doc.submit()
 	except Exception:
 		frappe.db.rollback(save_point="cms_claim")
 		raise
@@ -212,24 +269,18 @@ def finish_import(expense_claim, settings):
 
 
 def mark_posted(expense_claim):
-	settings = get_settings()
+	from mkan_customization.cms_integration.webhook import patch_status
+
+	status = get_settings().posted_status or "Posted"
 	doc = frappe.get_doc("Expense Claim", expense_claim)
-	body = {"Claim ID": doc.cms_claim_id, "Current Status": settings.posted_status or "Posted"}
-	try:
-		request("PATCH", doc.cms_claim_id, body, "Mark Posted", doc.name)
-	except CMSAPIError as e:
+	ok = patch_status(doc, status, "Mark Posted")[0]
+	if ok:
 		frappe.db.set_value(
-			"Expense Claim", doc.name, "cms_sync_attempts", cint(doc.cms_sync_attempts) + 1,
+			"Expense Claim", doc.name,
+			{"cms_posted_synced": 1, "cms_status": status, "cms_sync_attempts": 0},
 			update_modified=False,
 		)
-		frappe.log_error(title=f"CMS mark Posted failed: {doc.cms_claim_id}", message=str(e))
-		return False
-	frappe.db.set_value(
-		"Expense Claim", doc.name,
-		{"cms_posted_synced": 1, "cms_status": body["Current Status"], "cms_sync_attempts": 0},
-		update_modified=False,
-	)
-	return True
+	return ok
 
 
 # ---------------------------------------------------------------- fetch
@@ -238,17 +289,30 @@ def fetch_claims():
 	settings = get_settings()
 	summary = {"fetched": 0, "created": 0, "skipped": 0, "errors": []}
 
-	rows, skip = [], 0
+	rows, skip, total, more = [], 0, None, False
 	for _page in range(PAGE_LIMIT):
 		payload, _res = request(
 			"GET", purpose="Fetch Claims", params={"$skip": skip, "$top": PAGE_SIZE}
 		)
 		page = normalise_rows(payload)
 		rows += page
-		more = payload.get("hasMore") if isinstance(payload, dict) else False
+		if isinstance(payload, dict):
+			total = payload.get("total", total)
+		more = bool(payload.get("hasMore")) if isinstance(payload, dict) else False
 		if not page or not more:
+			more = False
 			break
 		skip += len(page)
+	# A partial list could import a claim with missing lines, and it would never be corrected
+	if more:
+		raise CMSAPIError(_("CMS still has more rows after {0} pages, nothing was imported").format(PAGE_LIMIT))
+	# CMS may count rows or claims in total, accept either
+	if isinstance(total, (int, float)) and cint(total) not in (len(rows), len(group_by_claim(rows))):
+		raise CMSAPIError(
+			_("CMS reported {0} rows but {1} were fetched (the list changed during the fetch), nothing was imported").format(
+				cint(total), len(rows)
+			)
+		)
 	claims = group_by_claim(rows)
 	summary["fetched"] = len(claims)
 
@@ -258,8 +322,7 @@ def fetch_claims():
 		if settings.new_claim_status and status != settings.new_claim_status:
 			summary["skipped"] += 1
 			continue
-		existing = frappe.db.get_value("Expense Claim", {"cms_claim_id": claim_id}, "name")
-		if existing:
+		if already_imported(claim_id):
 			summary["skipped"] += 1
 			continue
 		if not settings.new_claim_status and status in skip_status:
@@ -267,6 +330,7 @@ def fetch_claims():
 			continue
 		try:
 			doc = create_expense_claim(claim_id, lines, settings)
+			log_imported(claim_id, doc.name)
 			frappe.db.commit()
 			summary["created"] += 1
 			clear_skip_logs(claim_id)
@@ -285,55 +349,73 @@ def fetch_claims():
 	return summary
 
 
-def _record(summary):
+def _record(summary, started=None):
 	text = "Fetched {fetched}, created {created}, skipped {skipped} (with reason: {n}, see Integration Request, Skipped Claim)".format(
 		n=len(summary["errors"]), **summary
 	)
 	if summary["errors"]:
 		text += "\n" + "\n".join(summary["errors"][:10])
 	frappe.db.set_single_value(
-		"CMS Integration Settings", {"last_fetch_on": now_datetime(), "last_fetch_result": text}
+		"CMS Integration Settings", {"last_fetch_on": started or now_datetime(), "last_fetch_result": text}
 	)
 	frappe.db.commit()
 	return text
 
 
 # ---------------------------------------------------------------- jobs
+def run_fetch():
+	"""Fetch and record the result. Runs in a background job, one at a time."""
+	started = now_datetime()
+	try:
+		with filelock("cms_fetch", timeout=0):
+			try:
+				return _record(fetch_claims(), started)
+			except CMSAPIError as e:
+				frappe.log_error(title="CMS fetch failed", message=str(e))
+				text = f"Failed: {e}"
+				frappe.db.set_single_value(
+					"CMS Integration Settings", {"last_fetch_on": started, "last_fetch_result": text}
+				)
+				frappe.db.commit()
+				return text
+	except LockTimeoutError:
+		return _("A CMS fetch is already running")
+
+
 def run_scheduled_fetch():
 	settings = get_settings()
 	if not cint(settings.enabled):
 		return
+	# last_fetch_on is the start of the last run, so allow a little slack for scheduler jitter
 	if settings.last_fetch_on and get_datetime(settings.last_fetch_on) > add_to_date(
 		now_datetime(), minutes=-(cint(settings.fetch_interval) or 15) + 1
 	):
 		return
-	try:
-		_record(fetch_claims())
-	except CMSAPIError as e:
-		frappe.log_error(title="CMS fetch failed", message=str(e))
-		frappe.db.set_single_value(
-			"CMS Integration Settings", {"last_fetch_on": now_datetime(), "last_fetch_result": f"Failed: {e}"}
-		)
+	run_fetch()
 
 
 def retry_failed():
 	"""Re-send Posted and Paid updates that did not reach CMS."""
 	from mkan_customization.cms_integration.webhook import send_paid
 
-	if not cint(get_settings().enabled):
+	settings = get_settings()
+	if not cint(settings.enabled):
 		return
+	# not for claims that are already Paid, a late Posted would move CMS back from Paid
 	for name in frappe.get_all(
 		"Expense Claim",
-		filters={"cms_claim_id": ["is", "set"], "cms_posted_synced": 0, "docstatus": ["<", 2],
-		         "cms_sync_attempts": ["<", MAX_ATTEMPTS]},
+		filters={"cms_claim_id": ["is", "set"], "cms_posted_synced": 0, "cms_paid_synced": 0,
+		         "status": ["!=", "Paid"], "docstatus": ["<", 2], "cms_sync_attempts": ["<", MAX_ATTEMPTS]},
 		pluck="name",
 	):
-		finish_import(name, get_settings())
+		finish_import(name, settings)
 		frappe.db.commit()
+	# Posted rows are hidden by CMS, so Paid cannot be sent for them (see send_paid)
 	for name in frappe.get_all(
 		"Expense Claim",
-		filters={"cms_claim_id": ["is", "set"], "cms_posted_synced": 1, "cms_paid_synced": 0,
-		         "status": "Paid", "docstatus": 1, "cms_sync_attempts": ["<", MAX_ATTEMPTS]},
+		filters={"cms_claim_id": ["is", "set"], "cms_paid_synced": 0,
+		         "status": "Paid", "docstatus": 1, "cms_sync_attempts": ["<", MAX_ATTEMPTS],
+		         "cms_status": ["!=", settings.posted_status or "Posted"]},
 		pluck="name",
 	):
 		send_paid(name)
@@ -341,7 +423,7 @@ def retry_failed():
 
 
 # ---------------------------------------------------------------- buttons
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def test_connection():
 	frappe.only_for(("System Manager", "Accounts Manager"))
 	payload, res = request("GET", purpose="Test Connection")
@@ -350,19 +432,17 @@ def test_connection():
 	)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def fetch_now():
+	"""Queue a fetch. It runs in the background so a big backlog cannot time out the request."""
 	frappe.only_for(("System Manager", "Accounts Manager"))
-	return _record(fetch_claims())
-
-
-@frappe.whitelist()
-def resend_to_cms(expense_claim):
-	"""Manual retry for one claim, resets the attempt counter."""
-	frappe.only_for(("System Manager", "Accounts Manager"))
-	from mkan_customization.cms_integration.webhook import send_paid
-
-	frappe.db.set_value("Expense Claim", expense_claim, "cms_sync_attempts", 0, update_modified=False)
-	if not frappe.db.get_value("Expense Claim", expense_claim, "cms_posted_synced"):
-		finish_import(expense_claim, get_settings())
-	send_paid(expense_claim)
+	if is_job_enqueued("cms_fetch"):
+		return _("A fetch is already queued or running.")
+	frappe.enqueue(
+		"mkan_customization.cms_integration.sync.run_fetch",
+		queue="long",
+		timeout=1800,
+		job_id="cms_fetch",
+		deduplicate=True,
+	)
+	return _("Fetch queued. Reload this page in a minute to see Last Fetch Result.")

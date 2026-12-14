@@ -1,0 +1,152 @@
+"""Tests for the CMS import: always Draft, ERP Next Code to Project, fetch checks.
+
+Nothing here calls CMS. Records are created inside the test transaction and rolled back.
+"""
+
+from unittest.mock import patch
+
+import frappe
+from frappe.tests.utils import FrappeTestCase
+
+from mkan_customization.cms_integration import sync, webhook
+from mkan_customization.cms_integration.api_client import CMSAPIError
+
+
+class TestCMSImport(FrappeTestCase):
+	def setUp(self):
+		self.settings = sync.get_settings()
+		self.employee = frappe.db.get_value("Employee", {"status": "Active"}, "name")
+		if not self.employee:
+			self.skipTest("No active Employee on this site")
+		self.p_name = self.make_project("CMS-TEST-P1", "CMS-CODE-1")
+		self.p_dup1 = self.make_project("CMS-TEST-D1", "CMS-DUP")
+		self.p_dup2 = self.make_project("CMS-TEST-D2", "CMS-DUP")
+
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def make_project(self, name, code):
+		doc = frappe.get_doc(
+			{"doctype": "Project", "project_name": name, "custom_project_code": code}
+		).insert(ignore_permissions=True)
+		return doc.name
+
+	def line(self, erp_code=None, vat=0, ex_vat=100):
+		code_map = [r.cms_expense_code for r in self.settings.expense_code_map]
+		return {
+			"Claim ID": "CMS-TEST-CLAIM", "Current Status": "Approved", "Submitted By": self.employee,
+			"Expense Code": code_map[0] if code_map else "X", "Amount Ex VAT": ex_vat,
+			"VAT Amount": vat, "Invoice Date": "2026-12-01", "Expense Description": "test",
+			"ERP Next Code": erp_code,
+		}
+
+	# ---- get_project
+	def test_get_project(self):
+		self.assertEqual(sync.get_project(self.p_name), (self.p_name, None))
+		self.assertEqual(sync.get_project(" CMS-CODE-1 ")[0], self.p_name)
+		self.assertEqual(sync.get_project(None), (None, None))
+		self.assertEqual(sync.get_project("  "), (None, None))
+		project, note = sync.get_project("CMS-NO-SUCH")
+		self.assertIsNone(project)
+		self.assertIn("matches no Project", note)
+		project, note = sync.get_project("CMS-DUP")
+		self.assertIsNone(project)
+		self.assertIn("more than one Project", note)
+
+	# ---- create_expense_claim
+	def create(self, lines):
+		# a new claim id each time, cms_claim_id is unique
+		self.counter = getattr(self, "counter", 0) + 1
+		with patch.object(webhook, "send_paid"):
+			return sync.create_expense_claim(f"CMS-TEST-CLAIM-{self.counter}", lines, self.settings)
+
+	def test_always_draft_with_project(self):
+		for vat in (0, 15):
+			doc = self.create([self.line(self.p_name, vat)])
+			self.assertEqual((doc.docstatus, doc.approval_status), (0, "Draft"))
+			self.assertEqual(doc.project, self.p_name)
+			self.assertEqual(doc.expenses[0].project, self.p_name)
+			self.assertAlmostEqual(doc.grand_total, 100 + vat, places=1)
+			self.assertFalse(frappe.db.count("GL Entry", {"voucher_no": doc.name}))
+
+	def test_project_by_code_and_empty_and_unknown(self):
+		doc = self.create([self.line("CMS-CODE-1")])
+		self.assertEqual(doc.project, self.p_name)
+		doc = self.create([self.line(None)])
+		self.assertFalse(doc.project)
+		self.assertNotIn("ERP Next Code", doc.remark)
+		doc = self.create([self.line("CMS-NO-SUCH")])
+		self.assertFalse(doc.project)
+		self.assertIn("CMS-NO-SUCH matches no Project", doc.remark)
+		self.assertEqual(doc.docstatus, 0)
+
+	def test_header_project_only_when_rows_agree(self):
+		doc = self.create([self.line(self.p_name), self.line(self.p_name)])
+		self.assertEqual(doc.project, self.p_name)
+		doc = self.create([self.line(self.p_name), self.line(None)])
+		self.assertFalse(doc.project)
+		self.assertEqual([r.project for r in doc.expenses], [self.p_name, None])
+
+	def test_imported_log_blocks_reimport(self):
+		self.assertFalse(sync.already_imported("CMS-TEST-LOG"))
+		# create_request_log commits, so insert the log directly here
+		with patch.object(sync, "create_request_log") as log:
+			sync.log_imported("CMS-TEST-LOG", "EXP-X")
+		kwargs = log.call_args.kwargs
+		self.assertEqual(kwargs["request_description"], "Imported Claim")
+		self.assertEqual(kwargs["request_id"], "CMS-TEST-LOG")
+		self.assertNotIn("reference_doctype", kwargs)
+		frappe.get_doc(
+			{"doctype": "Integration Request", "integration_request_service": "CMS Exposed Accounts",
+			 "request_description": "Imported Claim", "request_id": "CMS-TEST-LOG", "status": "Completed"}
+		).insert(ignore_permissions=True)
+		self.assertTrue(sync.already_imported("CMS-TEST-LOG"))
+
+	# ---- fetch_claims pagination checks (CMS is mocked)
+	def fetch(self, pages):
+		with patch.object(sync, "request", side_effect=[(p, None) for p in pages]), patch.object(
+			sync, "get_settings", return_value=self.settings
+		):
+			return sync.fetch_claims()
+
+	def test_fetch_rejects_partial_list(self):
+		rows = [self.line()]
+		with self.assertRaises(CMSAPIError):
+			self.fetch([{"data": rows, "total": 5, "hasMore": False}])
+		with self.assertRaises(CMSAPIError):
+			self.fetch([{"data": rows, "total": 1, "hasMore": True}] * sync.PAGE_LIMIT)
+
+	def test_fetch_empty_list_is_fine(self):
+		self.assertEqual(self.fetch([{"data": [], "total": 0}])["created"], 0)
+
+	# ---- webhook
+	def test_amended_claim_inherits_cms_id(self):
+		old = self.create([self.line()])
+		frappe.db.set_value(
+			"Expense Claim", old.name,
+			{"cms_claim_id": "CMS-TEST-AMEND", "cms_posted_synced": 1, "cms_status": "Approved", "docstatus": 2},
+		)
+		new = frappe.copy_doc(old)
+		new.amended_from = old.name
+		new.cms_claim_id = None  # no_copy field, as in a real amend
+		new.insert(ignore_permissions=True)
+		with patch.object(webhook, "_enqueue") as enqueue:
+			webhook.on_expense_claim_submit(new)
+		self.assertEqual(new.cms_claim_id, "CMS-TEST-AMEND")
+		self.assertIsNone(frappe.db.get_value("Expense Claim", old.name, "cms_claim_id"))
+		self.assertEqual(frappe.db.get_value("Expense Claim", new.name, "cms_claim_id"), "CMS-TEST-AMEND")
+		enqueue.assert_called_once_with(new.name)
+
+	def test_paid_not_sent_for_posted_claim(self):
+		doc = self.create([self.line()])
+		posted = self.settings.posted_status or "Posted"
+		frappe.db.set_value(
+			"Expense Claim", doc.name,
+			{"cms_claim_id": "CMS-TEST-POSTED", "cms_status": posted, "docstatus": 1, "status": "Paid"},
+		)
+		self.settings.enabled = 1
+		with patch.object(webhook, "get_settings", return_value=self.settings), patch.object(
+			webhook, "request"
+		) as req:
+			webhook.send_paid(doc.name)
+		req.assert_not_called()

@@ -6,6 +6,7 @@ fire for it. We hook those documents instead, and the scheduler sweeps anything 
 """
 
 import frappe
+from frappe import _
 from frappe.utils import cint
 
 from mkan_customization.cms_integration.api_client import CMSAPIError, get_settings, request
@@ -46,9 +47,48 @@ def on_journal_entry(doc, method=None):
 
 
 def on_expense_claim_submit(doc, method=None):
+	# a corrected (amended) claim takes over the CMS id of the cancelled one
+	if doc.get("amended_from") and not doc.get("cms_claim_id"):
+		_inherit_cms_id(doc)
 	# claims submitted with "Is Paid" are Paid at once
 	if doc.get("cms_claim_id") and not cint(doc.get("cms_paid_synced")):
 		_enqueue(doc.name)
+
+
+def _inherit_cms_id(doc):
+	old = frappe.db.get_value(
+		"Expense Claim", doc.amended_from,
+		["cms_claim_id", "cms_posted_synced", "cms_paid_synced", "cms_status"], as_dict=True,
+	)
+	if not old or not old.cms_claim_id or cint(old.cms_paid_synced):
+		return
+	# cms_claim_id is unique, so clear it on the cancelled claim first
+	frappe.db.set_value("Expense Claim", doc.amended_from, "cms_claim_id", None, update_modified=False)
+	values = {
+		"cms_claim_id": old.cms_claim_id,
+		"cms_posted_synced": old.cms_posted_synced,
+		"cms_status": old.cms_status,
+	}
+	frappe.db.set_value("Expense Claim", doc.name, values, update_modified=False)
+	doc.update(values)
+
+
+def patch_status(doc, status, purpose):
+	"""PATCH a status for an Expense Claim to CMS.
+
+	Returns (ok, error, response_text, url, body). On failure the claim's attempt counter goes up.
+	"""
+	body = {"Claim ID": doc.cms_claim_id, "Current Status": status}
+	try:
+		_parsed, res = request("PATCH", doc.cms_claim_id, body, purpose, doc.name)
+	except CMSAPIError as e:
+		frappe.db.set_value(
+			"Expense Claim", doc.name, "cms_sync_attempts", cint(doc.cms_sync_attempts) + 1,
+			update_modified=False,
+		)
+		frappe.log_error(title=f"CMS {purpose} failed: {doc.cms_claim_id}", message=str(e))
+		return False, str(e), e.response_text, e.url, body
+	return True, None, res.text, res.url, body
 
 
 def send_paid(expense_claim):
@@ -58,25 +98,23 @@ def send_paid(expense_claim):
 	doc = frappe.get_doc("Expense Claim", expense_claim)
 	if not doc.cms_claim_id or doc.cms_paid_synced or doc.docstatus != 1 or doc.status != "Paid":
 		return
-
-	body = {"Claim ID": doc.cms_claim_id, "Current Status": settings.paid_status or "Paid"}
-	url = settings.base_url.rstrip("/") + "/" + doc.cms_claim_id
-	error = response = None
-	try:
-		parsed, res = request("PATCH", doc.cms_claim_id, body, "Mark Paid", doc.name)
-		response = res.text
-	except CMSAPIError as e:
-		error = str(e)
-		response = e.response_text
-		frappe.db.set_value(
-			"Expense Claim", doc.name, "cms_sync_attempts", cint(doc.cms_sync_attempts) + 1,
-			update_modified=False,
+	if doc.cms_status == (settings.posted_status or "Posted"):
+		# CMS does not expose Posted rows, so a Paid update for them always gets HTTP 404
+		text = _("CMS Paid was not sent: claim {0} is already Posted in CMS, which no longer accepts updates for it.").format(
+			doc.cms_claim_id
 		)
-		frappe.log_error(title=f"CMS mark Paid failed: {doc.cms_claim_id}", message=error)
-	else:
+		if not frappe.db.exists(
+			"Comment", {"reference_doctype": "Expense Claim", "reference_name": doc.name, "content": ["like", f"%{text}%"]}
+		):
+			doc.add_comment("Comment", text)
+		return
+
+	status = settings.paid_status or "Paid"
+	ok, error, response, url, body = patch_status(doc, status, "Mark Paid")
+	if ok:
 		frappe.db.set_value(
 			"Expense Claim", doc.name,
-			{"cms_paid_synced": 1, "cms_status": body["Current Status"], "cms_sync_attempts": 0},
+			{"cms_paid_synced": 1, "cms_status": status, "cms_sync_attempts": 0},
 			update_modified=False,
 		)
 
@@ -84,7 +122,7 @@ def send_paid(expense_claim):
 		{
 			"doctype": "Webhook Request Log",
 			"reference_document": doc.name,
-			"url": f"PATCH {url}",
+			"url": f"PATCH {url or settings.base_url}",
 			"headers": frappe.as_json({"x-api-key": "********", "Content-Type": "application/json"}),
 			"data": frappe.as_json(body),
 			"response": response,

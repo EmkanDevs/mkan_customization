@@ -4,7 +4,6 @@ Every call is written to the core "Integration Request" doctype. The API key is
 never stored, headers are masked.
 """
 
-import json
 from urllib.parse import quote
 
 import frappe
@@ -16,8 +15,9 @@ MAX_LOG_CHARS = 100000
 
 
 class CMSAPIError(Exception):
-	def __init__(self, message, status_code=None, response_text=None):
+	def __init__(self, message, status_code=None, response_text=None, url=None):
 		super().__init__(message)
+		self.url = url
 		self.status_code = status_code
 		self.response_text = response_text
 
@@ -64,7 +64,7 @@ def request(method, claim_id=None, json_body=None, purpose="", reference_docname
 	except requests.RequestException as e:
 		log.db_set({"status": "Failed", "error": _clip(str(e))})
 		frappe.db.commit()
-		raise CMSAPIError(f"CMS request failed: {e}") from e
+		raise CMSAPIError(f"CMS request failed: {e}", url=url) from e
 
 	try:
 		parsed = res.json()
@@ -82,5 +82,5 @@ def request(method, claim_id=None, json_body=None, purpose="", reference_docname
 	frappe.db.commit()
 
 	if not ok:
-		raise CMSAPIError(f"CMS returned HTTP {res.status_code}", res.status_code, res.text)
+		raise CMSAPIError(f"CMS returned HTTP {res.status_code}", res.status_code, res.text, url)
 	return parsed, res
