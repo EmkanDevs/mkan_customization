@@ -58,33 +58,3 @@ def has_report_permission(doc, ptype, user):
     return None
 
 
-def check_report_access(doc, method=None):
-    """
-    Onload hook for 'Report' doctype.
-    Providing a better error message when user attempts to open the report via Form view.
-    """
-    if frappe.session.user == "Administrator":
-        return
-    
-    today = getdate()
-
-    if doc.doctype != "Report":
-        return
-
-    if doc.name not in STOCK_REPORTS:
-        return
-
-    # Check if we're in the freeze period
-    if getdate("2025-12-29") <= today <= getdate("2025-12-31"):
-        user_roles = frappe.get_roles(frappe.session.user)
-        allowed_roles = {"Warehouse Manager", "Finance Manager"}
-        
-        has_allowed_role = bool(allowed_roles.intersection(set(user_roles)))
-        
-        if not has_allowed_role:
-            frappe.throw(
-                f"Access to '{doc.name}' is restricted during the freeze period (Dec 29-31, 2025). "
-                "Only Warehouse Manager and Accounts Manager roles can access this report.",
-                frappe.PermissionError,
-            )
-

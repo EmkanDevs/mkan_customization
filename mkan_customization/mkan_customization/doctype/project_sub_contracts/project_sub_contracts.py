@@ -193,35 +193,6 @@ def work_progress_report_map(source_name):
 
 
 
-def get_next_version(source_name):
-    """Helper function to determine the next version to map."""
-    used_versions = frappe.db.sql("""
-        SELECT DISTINCT version
-        FROM `tabWork Progress Detail`
-        WHERE parenttype = 'Work Progress Report'
-          AND parent IN (
-              SELECT name FROM `tabWork Progress Report`
-              WHERE project_sub_contracts = %s
-          )
-    """, (source_name,), as_list=True)
-    used_versions = {v[0] for v in used_versions}
-
-    all_versions = frappe.db.sql("""
-        SELECT DISTINCT custom_version
-        FROM `tabContract Fulfilment Checklist`
-        WHERE parent = %s
-          AND custom_version IS NOT NULL
-        ORDER BY custom_version ASC
-    """, (source_name,), as_list=True)
-    all_versions = [v[0] for v in all_versions]
-
-    for v in all_versions:
-        if v not in used_versions:
-            return v
-
-    frappe.throw("All versions from the checklist have already been used.")
-
-
 @frappe.whitelist()
 def invoice_released_memo_map(source_name):
     def postprocess(source_doc, target_doc):

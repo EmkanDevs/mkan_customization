@@ -136,24 +136,6 @@ class UserDeactivateAccess(Document):
 		# Since this is triggered by workflow, we assume the transition logic (Allowed Roles) handled permission.
 		complete_request_logic(self)
 
-# REVIEW FIX (security): no-op kept for reference; not callable from the browser.
-# @frappe.whitelist()
-def approve_request(docname):
-	# Deprecated: Handled via Workflow
-	pass
-
-# REVIEW FIX (security): no-op kept for reference; not callable from the browser.
-# @frappe.whitelist()
-def reject_request(docname, reason):
-	# Deprecated: Handled via Workflow
-	pass
-
-# REVIEW FIX (security): no-op kept for reference; not callable from the browser.
-# @frappe.whitelist()
-def complete_request(docname):
-	# Deprecated: Handled via Workflow
-	pass
-
 def complete_request_logic(doc):
 	"""
 	Internal logic to deactivate user.

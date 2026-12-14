@@ -410,34 +410,6 @@ def get_related_documents(po_name):
     
     return related
 
-def get_material_request_details(mr_name):
-    """Get Material Request details"""
-    mr_data = frappe.db.sql("""
-        SELECT 
-            name,
-            transaction_date,
-            workflow_state,
-            status,
-            set_warehouse,
-            per_ordered,
-            per_received
-        FROM `tabMaterial Request`
-        WHERE name = %s
-    """, mr_name, as_dict=True)
-    
-    if mr_data:
-        mr = mr_data[0]
-        return {
-            "material_request": mr.name,
-            "mr_transaction_date": mr.transaction_date,
-            "mr_workflow_state": mr.workflow_state,
-            "mr_status": mr.status,
-            "mr_set_warehouse": mr.set_warehouse,
-            "mr_per_ordered": mr.per_ordered,
-            "mr_per_received": mr.per_received
-        }
-    return {}
-
 def get_supplier_quotation_details(sq_name):
     """Get Supplier Quotation details"""
     sq_data = frappe.db.sql("""

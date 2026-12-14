@@ -356,28 +356,6 @@ def get_related_logs(purchase_order):
 	)
 
 
-def on_purchase_order_change(doc, method=None):
-	"""Flag Pending Approval logs whose snapshot no longer matches the POs. Only the log is touched."""
-	logs = frappe.get_all(
-		"PO Amendment Log",
-		filters={"docstatus": 0, "workflow_status": ["in", list(PENDING_STATES)]},
-		or_filters=[["cancelled_po_number", "=", doc.name], ["new_po_number", "=", doc.name]],
-		fields=["name", "cancelled_po_number", "new_po_number", "comparison_hash", "comparison_stale"],
-	)
-	for log in logs:
-		try:
-			stale = int(build_comparison(log.cancelled_po_number, log.new_po_number)["hash"] != log.comparison_hash)
-		except Exception:
-			frappe.log_error(title="PO Amendment Log stale check failed")
-			continue
-		if stale != cint(log.comparison_stale):
-			frappe.db.set_value("PO Amendment Log", log.name, "comparison_stale", stale, update_modified=False)
-			if stale:
-				frappe.get_doc("PO Amendment Log", log.name).add_comment(
-					"Comment", _("{0} changed after the comparison was taken. Return for correction and refresh the comparison.").format(doc.name))
-
-
-# ---------------------------------------------------------------------- helpers
 def po_state_field():
 	"""Field that holds the Purchase Order's workflow state (from its active Workflow), or None."""
 	return frappe.db.get_value("Workflow", {"document_type": PO, "is_active": 1}, "workflow_state_field")

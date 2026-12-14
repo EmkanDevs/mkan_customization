@@ -737,11 +737,19 @@ function get_first_row_value(frm, table_df, fieldname) {
         #   where the parent was NOT excluded).
         child_only = _use_child_only_template(cfg)
 
+        if not frappe.db.exists("DocType", dt):
+            continue
+
         template = child_only_js_template if child_only else full_js_template
         child_table = _get_configured_child_table(cfg) or ""
+        if child_table and not frappe.db.exists("DocType", child_table):
+            child_table = ""
+
+        safe_dt = json.dumps(dt)[1:-1]
+        safe_child = json.dumps(child_table)[1:-1] if child_table else ""
         code_for_doctype = (
-            template.replace("__DOCTYPE__", dt.replace("'", "\\'"))
-            .replace("__CHILD_TABLE__", (child_table or "").replace("'", "\\'"))
+            template.replace("__DOCTYPE__", safe_dt)
+            .replace("__CHILD_TABLE__", safe_child)
             .replace(
                 "__ENABLE_CHILD_TABLE_DIMENSIONS__",
                 "true" if child_table else "false",
@@ -888,43 +896,6 @@ def reorder_accounting_dimension_fields(
         )
 
 
-def delete_client_scripts_on_dimension_delete(doc, method):
-    """
-    Deletes all dynamically created Client Scripts if one of the
-    Accounting Dimensions (Scope, Section, Department, Sector) is deleted.
-    """
-    tracked_dimensions = ["Scope", "Section", "Department", "Sector"]
-
-    if doc.accounting_dimension not in tracked_dimensions:
-        return
-
-    deleted_count = 0
-
-    doctype_config = _get_doctype_config()
-    doctypes = list(doctype_config.keys())
-
-    for dt in doctypes:
-        cs_name = f"{dt} - Sector Scope Linkage"
-        existing = frappe.get_all(
-            "Client Script",
-            filters={"name": cs_name},
-        )
-
-        for e in existing:
-            frappe.delete_doc(
-                "Client Script",
-                e.name,
-                ignore_permissions=True,
-                force=True,
-            )
-            deleted_count += 1
-
-    frappe.msgprint(
-        f"Deleted {deleted_count} Client Scripts linked to Accounting "
-        f"Dimension '{doc.accounting_dimension}'."
-    )
-
-
 def _create_dimension_fields_for_target(target_dt, dimensions):
     """
     Creates any missing accounting dimension Link fields on `target_dt`
@@ -1005,8 +976,7 @@ def _remove_dimension_fields_for_target(target_dt, fieldnames):
 
 @frappe.whitelist()
 def add_dimensions_for_custom_doctypes(doctypes=None, doctype_configs=None):
-    # REVIEW FIX (security): only users who can open the "Add Accounting Dimension On Custom Doctype" form (same people who see its buttons).
-    frappe.has_permission("Add Accounting Dimension On Custom Doctype", "read", throw=True)
+    frappe.only_for("System Manager")
     """
     Reads doctypes from the single doctype
     'Add Accounting Dimension On Custom Doctype'.
@@ -1178,8 +1148,7 @@ def _get_accounting_dimension_fieldnames():
 
 @frappe.whitelist()
 def remove_dimensions_for_custom_doctypes(doctypes=None, doctype_configs=None):
-    # REVIEW FIX (security): only users who can open the "Add Accounting Dimension On Custom Doctype" form (same people who see its buttons).
-    frappe.has_permission("Add Accounting Dimension On Custom Doctype", "read", throw=True)
+    frappe.only_for("System Manager")
     """
     Removes accounting dimension custom fields from configured doctypes.
 

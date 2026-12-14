@@ -70,8 +70,3 @@ def create_stock_entry_from_rmwr(rmwr_name):
         })
 
     return stock_entry
-
-def get_default_cost_center(company):
-    """Get default cost center for the company"""
-    cost_center = frappe.db.get_value("Company", company, "cost_center")
-    return cost_center or ""

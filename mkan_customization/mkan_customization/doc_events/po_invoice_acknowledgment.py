@@ -20,46 +20,4 @@ def validate(doc, method):
             sentence = "The below Purchase Order data is repeated in these PO Invoice Acknowldegement: " + all_po_invoices
             frappe.throw(sentence)
 
-# REVIEW FIX (security): nothing calls this from a screen or script; not callable from the browser.
-# @frappe.whitelist()
-def get_allowed_roles():
-    try:
-        settings = frappe.get_single("Accounting Settings")
-        roles = [
-            row.role for row in settings.table_vuab
-            if row.required
-        ]
-        return roles
-    except Exception:
-        return []
         
-# REVIEW FIX (security): nothing calls this from a screen or script; not callable from the browser.
-# @frappe.whitelist()
-def lock_document(doctype, docname):
-    doc = frappe.get_doc(doctype, docname)
-    for row in doc.po_acknowledgement:
-        po = frappe.get_doc("Purchase Order", row.purchase_order)
-
-        existing_pi = frappe.db.exists(
-            "Purchase Invoice Item",
-            {"purchase_order": po.name}
-        )
-        if existing_pi:
-            frappe.msgprint(f"Purchase Invoice already exists for PO {po.name}.")
-            return False
-            
-    for row in doc.po_acknowledgement:
-        if row.purchase_order:
-            # An invoice used to be built by hand here and then replaced by the
-            # line below before it was ever used. Only the line below is kept.
-            pi = make_purchase_invoice(po.name)
-            pi.insert(ignore_permissions=True)
-            doc.append("pi_acknowledgement", {
-            "purchase_order": po.name,
-            "purchase_invoice": pi.name
-            })
-            doc.save()
-    doc.db_set("acknowledgement", 1)
-    user = frappe.session.user
-    doc.db_set("acknowledged_by", user)
-    return True

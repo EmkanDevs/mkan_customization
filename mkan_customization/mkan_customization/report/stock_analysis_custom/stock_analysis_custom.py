@@ -160,37 +160,6 @@ def get_periodic_data(entries, filters):
 
     return periodic_data
 
-
-def fill_intermediate_periods(
-	periodic_data, item_code: str, current_period: str, all_periods: list[str]
-) -> None:
-	"""There might be intermediate periods where no stock ledger entry exists, copy previous previous data.
-
-	Previous data is ONLY copied if period falls in report range and before period being processed currently.
-
-	args:
-	        current_period: process till this period (exclusive)
-	        all_periods: all periods expected in report via filters
-	        periodic_data: report's periodic data
-	        item_code: item_code being processed
-	"""
-
-	previous_period_data = None
-	for period in all_periods:
-		if period == current_period:
-			return
-
-		if (
-			periodic_data.get(item_code)
-			and not periodic_data.get(item_code).get(period)
-			and previous_period_data
-		):
-			# This period should exist since it's in report range, assign previous period data
-			periodic_data[item_code][period] = previous_period_data.copy()
-
-		previous_period_data = periodic_data.get(item_code, {}).get(period)
-
-
 def get_data(filters):
 	data = []
 	items = get_items(filters)

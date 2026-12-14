@@ -138,37 +138,6 @@ def resolve(filters=None):
 		"allowed_users": allowed_users,
 	}
 
-
-def get_evaluation_permission_query_conditions(user=None):
-	"""
-	Database-level query conditions for Warehouse Staff Evaluation (Spec 7.2, 7.3).
-	"""
-	if not user:
-		user = frappe.session.user
-
-	roles = frappe.get_roles(user)
-	if "System Manager" in roles:
-		return ""
-
-	if MANAGER_ROLE in roles:
-		settings = frappe.get_single("Warehouse Staff Evaluation Settings")
-		if getattr(settings, "restrict_manager_by_warehouse", 1):
-			user_wh = frappe.permissions.get_user_permissions(user).get("Warehouse", [])
-			allowed = [p.get("doc") for p in user_wh if p.get("doc")]
-			if allowed:
-				allowed_str = ", ".join(frappe.db.escape(w) for w in allowed)
-				return f"`tabWarehouse Staff Evaluation`.warehouse IN ({allowed_str})"
-		return ""
-
-	if STOREKEEPER_ROLE in roles:
-		return (
-			f"`tabWarehouse Staff Evaluation`.storekeeper = {frappe.db.escape(user)} "
-			f"AND `tabWarehouse Staff Evaluation`.docstatus = 1"
-		)
-
-	return "1=0"
-
-
 def has_evaluation_permission(doc, ptype="read", user=None):
 	"""
 	Record-level permission validation for Warehouse Staff Evaluation (Spec 7.2, 7.3).

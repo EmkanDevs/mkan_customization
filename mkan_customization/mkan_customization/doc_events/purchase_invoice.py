@@ -49,11 +49,9 @@ def before_validate(doc, method=None):
 	doc.additional_discount_percentage = 0
 	doc.discount_amount = flt(total_discount, doc.precision("discount_amount"))
 
-
 def validate(self, method):
 	if not has_direct_purchase_invoice_blanket_order_items(self):
 		return
-
 	set_missing_direct_purchase_invoice_blanket_order_items(self)
 	self.set_advances()
 	allocate_advances_up_to_net_total(self)
@@ -244,10 +242,3 @@ def update_direct_purchase_invoice_ordered_qty(doc):
 
 	for blanket_order in blanket_orders:
 		update_ordered_qty_from_purchase_invoice(blanket_order)
-
-
-# REVIEW FIX (security): nothing calls this from a screen or script; not callable from the browser.
-# @frappe.whitelist()
-def repair_direct_purchase_invoice_blanket_order_links(purchase_invoice):
-	doc = frappe.get_doc("Purchase Invoice", purchase_invoice)
-	update_direct_purchase_invoice_ordered_qty(doc)

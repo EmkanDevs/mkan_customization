@@ -40,14 +40,3 @@ def get_users_next_action_data_for_workflow(transitions, doc):
 				)
 			)
 	return user_data_map
-
-def check_project_permissions(user, doc):
-	all_documents = [doc] + doc.get_all_children()
-	
-	for d in all_documents:
-		meta = frappe.get_meta(d.doctype)
-		for row in meta.get_link_fields():
-			if row.options == "Project" and ((d.get(row.fieldname) and not frappe.db.exists("User Permission", {"user": user, "allow": "Project","for_value": d.get(row.fieldname)})) or not d.get(row.fieldname)):
-				return False
-
-	return True
