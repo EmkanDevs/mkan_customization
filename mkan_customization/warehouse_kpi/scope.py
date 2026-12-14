@@ -81,7 +81,8 @@ def resolve(filters=None):
 
 	# 4. Stock Manager permission & scope resolution (Spec 7.3)
 	allowed_warehouses = []
-	settings = frappe.get_single("Warehouse Staff Evaluation Settings")
+	# Cached copy: every API call reads this, and saving the settings clears the cache.
+	settings = frappe.get_cached_doc("Warehouse Staff Evaluation Settings")
 	restrict_by_wh = getattr(settings, "restrict_manager_by_warehouse", 1)
 
 	if not is_system_manager and restrict_by_wh:

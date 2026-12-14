@@ -66,7 +66,7 @@ class SheetWriter:
 		self._sheet(source.title, head, data, self._cut_note(page))
 
 	def evaluations(self):
-		docs = [evaluations.get_evaluation(r.name) for r in evaluations.list_evaluations(self.filters)]
+		docs = evaluations.export_evaluations(self.ctx)
 		questions = []
 		for d in docs:
 			questions.extend(r["question"] for r in d["ratings"] if r["question"] not in questions)
@@ -84,10 +84,14 @@ class SheetWriter:
 		self._sheet("Question Averages", ["Question", "Average Rating"], [[r["question"], r["avg_rating"]] for r in rows])
 
 	def attention(self):
-		rows = Attention(self.ctx).all_rows(ROW_LIMIT)
+		rows = Attention(self.ctx).all_rows(ROW_LIMIT + 1)  # one extra row tells us the list was cut
+		note = None
+		if len(rows) > ROW_LIMIT:
+			rows = rows[:ROW_LIMIT]
+			note = f"Showing the first {ROW_LIMIT} rows. Narrow the filters to see the rest."
 		head = ["Issue", "Document Type", "Document", "Title", "Person", "Since", "Age (days)"]
 		data = [[r["label"], r["doctype"], r["name"], r["title"], r["who"], r["since"], r["age_days"]] for r in rows]
-		self._sheet("Needs Attention", head, data)
+		self._sheet("Needs Attention", head, data, note)
 
 	def _cut_note(self, page):
 		if page["total"] > ROW_LIMIT:

@@ -39,7 +39,7 @@ def build_export(filters):
 	_received_issued(book, metrics, names)
 	_transactions(book, metrics, names)
 	_differences(book, differences.get_lines(query))
-	_evaluations(book, evaluations.list_evaluations(filters))
+	_evaluations(book, evaluations.export_evaluations(ctx))
 
 	out = BytesIO()
 	book.save(out)
@@ -71,13 +71,16 @@ def _received_issued(book, metrics, names):
 	_sheet(book, "Received and Issued", ["Stock User", "UOM", "Received", "Issued", "Transferred"], data)
 
 
-def _transactions(book, metrics, names):
+def _capped(rows):
+	"""The first rows up to the export row limit, and a note when some were left out."""
 	limit = frappe.conf.get("warehouse_kpi_export_row_limit") or DEFAULT_ROW_LIMIT
-	rows = metrics.rows
-	note = None
-	if len(rows) > limit:
-		note = f"Only the first {limit} of {len(rows)} rows are shown. Narrow the date range or filters."
-		rows = rows[:limit]
+	if len(rows) <= limit:
+		return rows, None
+	return rows[:limit], f"Only the first {limit} of {len(rows)} rows are shown. Narrow the date range or filters."
+
+
+def _transactions(book, metrics, names):
+	rows, note = _capped(metrics.rows)
 	head = [
 		"Document", "Doctype", "Type", "Stock Entry Type", "Date", "Created By", "Warehouse or Location", "Target",
 		"Status", "Item Lines", "Transaction Qty", "Stock Qty", "MR Type", "Return Request", "Amended From",
@@ -99,6 +102,7 @@ def _transaction_row(r, names):
 
 
 def _differences(book, lines):
+	lines, note = _capped(lines)
 	head = ["Reconciliation", "Date", "Warehouse", "Item Code", "Item Name", "UOM", "ERP Qty", "Counted Qty",
 		"Difference Qty", "Difference Value", "Created By"]
 	data = [
@@ -106,11 +110,10 @@ def _differences(book, lines):
 			r["counted_qty"], r["difference"], r["value"], r["owner_name"]]
 		for r in lines
 	]
-	_sheet(book, "Stock Differences", head, data)
+	_sheet(book, "Stock Differences", head, data, note=note)
 
 
-def _evaluations(book, listed):
-	docs = [evaluations.get_evaluation(r.name) for r in listed]
+def _evaluations(book, docs):
 	questions = []
 	for d in docs:
 		questions.extend(r["question"] for r in d["ratings"] if r["question"] not in questions)

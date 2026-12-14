@@ -13,8 +13,9 @@ DOCTYPE = "Purchasing Staff Evaluation"
 RATINGS = ("1", "2", "3", "4", "5")
 
 
-def list_evaluations(filters):
-	ctx = scope.resolve(filters)
+def list_evaluations(filters=None, ctx=None, extra_fields=()):
+	"""Evaluations in scope, newest first (capped). Pass `ctx` when the caller has already resolved the filters."""
+	ctx = ctx or scope.resolve(filters)
 	f = ctx["filters"]
 	conds = {"docstatus": ["in", [0, 1]], "from_date": ["<=", f.to_date], "to_date": [">=", f.from_date]}
 	if f.get("buyer"):
@@ -26,10 +27,36 @@ def list_evaluations(filters):
 		DOCTYPE,
 		ignore_permissions=own_only,
 		filters=conds,
-		fields=["name", "buyer", "buyer_name", "from_date", "to_date", "docstatus", "overall_score"],
+		fields=["name", "buyer", "buyer_name", "from_date", "to_date", "docstatus", "overall_score", *extra_fields],
 		order_by="from_date desc, creation desc",
 		limit_page_length=200,
 	)
+
+
+def export_evaluations(ctx):
+	"""The evaluations in scope with their ratings, for the Excel export.
+
+	Reads the ratings of every listed evaluation in one query, instead of loading each evaluation.
+	The list already applies the same access rules as `get_evaluation`.
+	"""
+	rows = list_evaluations(ctx=ctx, extra_fields=["overall_remarks"])
+	ratings = {}
+	if rows:
+		for r in frappe.get_all(
+			f"{DOCTYPE} Rating",
+			filters={"parenttype": DOCTYPE, "parentfield": "ratings", "parent": ["in", [row.name for row in rows]]},
+			fields=["parent", "question", "rating"],
+			order_by="parent asc, idx asc",
+		):
+			ratings.setdefault(r.parent, []).append({"question": r.question, "rating": cint(r.rating)})
+	for row in rows:
+		row.update(
+			from_date=str(row.from_date),
+			to_date=str(row.to_date),
+			remarks=row.pop("overall_remarks"),
+			ratings=ratings.get(row.name, []),
+		)
+	return rows
 
 
 def get_evaluation(name):

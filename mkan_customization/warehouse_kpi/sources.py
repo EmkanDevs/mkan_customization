@@ -287,6 +287,8 @@ class MaterialRequestIssuedSource(MaterialRequestSource):
 	owner_sql = "iss.issued_by"
 	date_sql = "DATE(iss.issued_on)"
 	credits_amendments = False
+	# The lower date bound only skips changes that cannot be the latest one in the period, so it reads the
+	# period instead of all history. An upper bound would change the result: a later 'Issued' change wins.
 	extra_join = """
 		JOIN (
 			SELECT sc.parent,
@@ -294,6 +296,7 @@ class MaterialRequestIssuedSource(MaterialRequestSource):
 				MAX(sc.modification_time) AS issued_on
 			FROM `tabState Change Items` sc
 			WHERE sc.parenttype = 'Material Request' AND sc.workflow_state = 'Issued'
+				AND sc.modification_time >= %(from_date)s
 			GROUP BY sc.parent
 		) iss ON iss.parent = t.name
 	"""

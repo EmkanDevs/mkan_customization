@@ -17,9 +17,9 @@ LIST_FIELDS = ["name", "storekeeper", "storekeeper_name", "warehouse", "from_dat
 SEARCH_FIELDS = ("storekeeper_name", "storekeeper", "name", "warehouse")
 
 
-def _scoped(filters):
+def _scoped(filters, ctx=None):
 	"""Filters and permission flags shared by every evaluation list."""
-	ctx = scope.resolve(filters)
+	ctx = ctx or scope.resolve(filters)
 	f = ctx["filters"]
 	conds = {"docstatus": ["in", [0, 1]], "from_date": ["<=", f.to_date], "to_date": [">=", f.from_date]}
 	if f.get("warehouse"):
@@ -38,12 +38,42 @@ def _get_list(conds, own_view, **kwargs):
 	return frappe.get_list(DOCTYPE, ignore_permissions=own_view, filters=conds, **kwargs)
 
 
-def list_evaluations(filters):
-	"""Every evaluation in scope, newest first (capped). Used by the Excel export."""
-	conds, own_view = _scoped(filters)
+def list_evaluations(filters=None, ctx=None, extra_fields=()):
+	"""Every evaluation in scope, newest first (capped). Pass `ctx` when the filters are already resolved."""
+	conds, own_view = _scoped(filters, ctx)
 	return _get_list(
-		conds, own_view, fields=LIST_FIELDS, order_by="from_date desc, creation desc", limit_page_length=200
+		conds,
+		own_view,
+		fields=[*LIST_FIELDS, *extra_fields],
+		order_by="from_date desc, creation desc",
+		limit_page_length=200,
 	)
+
+
+def export_evaluations(ctx):
+	"""The evaluations in scope with their ratings, for the Excel export.
+
+	Reads the ratings of every listed evaluation in one query, instead of loading each evaluation.
+	The list already applies the same access rules as `get_evaluation`.
+	"""
+	rows = list_evaluations(ctx=ctx, extra_fields=["overall_remarks"])
+	ratings = {}
+	if rows:
+		for r in frappe.get_all(
+			"Warehouse Staff Evaluation Rating",
+			filters={"parenttype": DOCTYPE, "parentfield": "ratings", "parent": ["in", [row.name for row in rows]]},
+			fields=["parent", "question", "rating"],
+			order_by="parent asc, idx asc",
+		):
+			ratings.setdefault(r.parent, []).append({"question": r.question, "rating": cint(r.rating)})
+	for row in rows:
+		row.update(
+			from_date=str(row.from_date),
+			to_date=str(row.to_date),
+			remarks=row.pop("overall_remarks"),
+			ratings=ratings.get(row.name, []),
+		)
+	return rows
 
 
 def search_evaluations(filters, search=None, limit=10):

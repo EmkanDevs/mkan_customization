@@ -7,6 +7,7 @@ import json
 import frappe
 from frappe import _
 from frappe.utils import date_diff, getdate, nowdate
+from frappe.utils.caching import request_cache
 
 # ERPNext roles gate the page. Change them here only.
 # Every role that can open the page sees the whole team and may pick any Buyer (client request, Dec 2026).
@@ -83,9 +84,17 @@ def full_names(users):
 
 def team():
 	"""Enabled users who are active employees of the procurement department."""
-	return frappe.db.sql_list(
-		f"SELECT u.name FROM `tabUser` u WHERE u.enabled = 1 AND u.name IN ({_TEAM_SQL})",
-		{"departments": departments()},
+	return list(_team())
+
+
+@request_cache
+def _team():
+	"""Cached for the request as a tuple, so no caller can change the shared copy."""
+	return tuple(
+		frappe.db.sql_list(
+			f"SELECT u.name FROM `tabUser` u WHERE u.enabled = 1 AND u.name IN ({_TEAM_SQL})",
+			{"departments": departments()},
+		)
 	)
 
 
@@ -107,16 +116,19 @@ def get_team_users_query(doctype, txt, searchfield, start, page_len, filters, as
 	)
 
 
+@request_cache
 def departments():
 	"""Procurement Department records, found by department name (the record id may carry a company suffix).
 
-	Returns a tuple that is safe in an SQL IN clause.
+	Returns a tuple that is safe in an SQL IN clause. Cached for the request: every API call needs it.
 	"""
-	found = set(frappe.get_all("Department", filters={"department_name": ["in", DEPARTMENT_LABELS]}, pluck="name"))
-	for name in list(found):
-		bounds = frappe.db.get_value("Department", name, ["lft", "rgt"])
-		if bounds and bounds[0] and bounds[1]:
-			found |= set(frappe.get_all("Department", filters={"lft": [">", bounds[0]], "rgt": ["<", bounds[1]]}, pluck="name"))
+	roots = frappe.get_all(
+		"Department", filters={"department_name": ["in", DEPARTMENT_LABELS]}, fields=["name", "lft", "rgt"]
+	)
+	found = {root.name for root in roots}
+	for root in roots:
+		if root.lft and root.rgt:
+			found |= set(frappe.get_all("Department", filters={"lft": [">", root.lft], "rgt": ["<", root.rgt]}, pluck="name"))
 	return tuple(sorted(found)) or ("",)
 
 

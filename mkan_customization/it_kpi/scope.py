@@ -7,6 +7,7 @@ import json
 import frappe
 from frappe import _
 from frappe.utils import date_diff, getdate, nowdate
+from frappe.utils.caching import request_cache
 
 from mkan_customization.it_kpi import company
 
@@ -25,18 +26,24 @@ _TEAM_SQL = """
 	SELECT e.user_id FROM `tabEmployee` e
 		WHERE e.status = 'Active' AND e.department IN %(departments)s AND IFNULL(e.user_id, '') != ''
 """
+# Join the team as a derived table. `u.name IN (... UNION ...)` made MariaDB rescan Employee for every user.
+_TEAM_JOIN = f"INNER JOIN ({_TEAM_SQL}) team ON team.parent = u.name"
 
 
+@request_cache
 def it_departments():
 	"""IT Department records on this site, found by department name (the record id may carry a company suffix).
 
 	Sub-departments of an IT department count too. Returns a tuple that is safe in an SQL IN clause.
+	Cached for the request: every API call and most report classes need it.
 	"""
-	found = set(frappe.get_all("Department", filters={"department_name": ["in", IT_DEPARTMENT_LABELS]}, pluck="name"))
-	for name in list(found):
-		bounds = frappe.db.get_value("Department", name, ["lft", "rgt"])
-		if bounds and bounds[0] and bounds[1]:
-			found |= set(frappe.get_all("Department", filters={"lft": [">", bounds[0]], "rgt": ["<", bounds[1]]}, pluck="name"))
+	roots = frappe.get_all(
+		"Department", filters={"department_name": ["in", IT_DEPARTMENT_LABELS]}, fields=["name", "lft", "rgt"]
+	)
+	found = {root.name for root in roots}
+	for root in roots:
+		if root.lft and root.rgt:
+			found |= set(frappe.get_all("Department", filters={"lft": [">", root.lft], "rgt": ["<", root.rgt]}, pluck="name"))
 	return tuple(sorted(found)) or ("",)
 
 
@@ -47,8 +54,8 @@ def get_it_users_query(doctype, txt, searchfield, start, page_len, filters, as_d
 		f"""
 		SELECT u.name, u.full_name
 		FROM `tabUser` u
+		{_TEAM_JOIN}
 		WHERE u.enabled = 1
-			AND u.name IN ({_TEAM_SQL})
 			AND (u.name LIKE %(txt)s OR u.full_name LIKE %(txt)s)
 		ORDER BY u.full_name ASC
 		LIMIT %(start)s, %(page_len)s
@@ -135,10 +142,15 @@ def _set_date_range(filters):
 
 def it_team():
 	"""Enabled users who hold the staff role, plus active IT department employees with a user."""
-	return frappe.db.sql_list(
-		f"""
-		SELECT u.name FROM `tabUser` u
-		WHERE u.enabled = 1 AND u.name IN ({_TEAM_SQL})
-		""",
-		{"departments": it_departments(), "role": STAFF_ROLE},
+	return list(_it_team())
+
+
+@request_cache
+def _it_team():
+	"""Cached for the request as a tuple, so no caller can change the shared copy."""
+	return tuple(
+		frappe.db.sql_list(
+			f"SELECT u.name FROM `tabUser` u {_TEAM_JOIN} WHERE u.enabled = 1 ORDER BY u.name",
+			{"departments": it_departments(), "role": STAFF_ROLE},
+		)
 	)
