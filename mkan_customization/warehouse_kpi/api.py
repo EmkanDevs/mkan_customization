@@ -3,7 +3,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from mkan_customization.warehouse_kpi import differences, evaluations, export, scope, summary
+from mkan_customization import kpi_export
+from mkan_customization.warehouse_kpi import differences, evaluations, scope, summary
 from mkan_customization.warehouse_kpi.evaluation_summary import EvaluationSummary
 from mkan_customization.warehouse_kpi.scope import MANAGER_ROLE, STOREKEEPER_ROLE
 from mkan_customization.warehouse_kpi.metrics import Metrics, serialize_rows
@@ -120,14 +121,12 @@ def save_evaluation(data, submit=0):
 	return evaluations.save_evaluation(data, submit)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def export_excel(filters=None):
-	"""Download the five-sheet workbook for the same filters and scope as the screen."""
+	"""Queue the workbook for the same filters and scope as the screen. The page downloads it when ready."""
 	_check_access()
-	filename, content = export.build_export(filters)
-	frappe.response["filename"] = filename
-	frappe.response["filecontent"] = content
-	frappe.response["type"] = "binary"
+	scope.resolve(filters)  # report bad filters or scope now, not from the background job
+	return kpi_export.start("warehouse", "mkan_customization.warehouse_kpi.export.build_export", filters)
 
 
 def _performance(filters):

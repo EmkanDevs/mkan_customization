@@ -120,10 +120,41 @@ class AcPage {
 		else this.refresh();
 	}
 
-	// POST download: the server answers with the file, so the filters never go in the URL.
+	// The server builds the workbook in a background job, because a big one can outlast a web request.
+	// The job tells this browser when the file is ready. The bell notification keeps a link to it.
 	export_excel() {
 		if (!this.filters.is_valid()) return frappe.msgprint(__("Select a valid date range first."));
-		open_url_post(`/api/method/${AC_API}export_excel`, { filters: JSON.stringify(this.values()) });
+		this.listen_for_export();
+		frappe
+			.call({ method: `${AC_API}export_excel`, args: { filters: JSON.stringify(this.values()) } })
+			.then((r) => {
+				const queued = r.message && r.message.queued;
+				frappe.show_alert({
+					message: queued
+						? __("Preparing your Excel file. It will download when ready.")
+						: __("Your Excel file is still being prepared."),
+					indicator: "blue",
+				});
+			});
+	}
+
+	listen_for_export() {
+		if (this.export_listening) return;
+		this.export_listening = true;
+		frappe.realtime.on("kpi_export_ready", (data) => {
+			if (data.page !== "accounts") return;
+			const link = document.createElement("a");
+			link.href = data.file_url;
+			link.download = data.file_name;
+			document.body.appendChild(link);
+			link.click();
+			link.remove();
+			frappe.show_alert({ message: __("Your Excel file is ready."), indicator: "green" });
+		});
+		frappe.realtime.on("kpi_export_failed", (data) => {
+			if (data.page !== "accounts") return;
+			frappe.msgprint(__("The Excel file could not be built. Please try again, or narrow the filters."));
+		});
 	}
 
 	build_views() {

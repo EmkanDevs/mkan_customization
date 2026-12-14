@@ -3,7 +3,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from mkan_customization.it_kpi import company, evaluations, export, scope, summary, todo
+from mkan_customization import kpi_export
+from mkan_customization.it_kpi import company, evaluations, scope, summary, todo
 from mkan_customization.it_kpi.attention import Attention
 from mkan_customization.it_kpi.evaluation_summary import EvaluationSummary
 from mkan_customization.it_kpi.inventory import Assets, Sims
@@ -149,14 +150,12 @@ def get_evaluation_summary(filters=None):
 	return EvaluationSummary(_resolve(filters)).data()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def export_excel(filters=None):
-	"""Download the workbook for the same filters and scope as the screen."""
+	"""Queue the workbook for the same filters and scope as the screen. The page downloads it when ready."""
 	_check_access()
-	filename, content = export.build_export(filters)
-	frappe.response["filename"] = filename
-	frappe.response["filecontent"] = content
-	frappe.response["type"] = "binary"
+	scope.resolve(filters)  # report bad filters or scope now, not from the background job
+	return kpi_export.start("it", "mkan_customization.it_kpi.export.build_export", filters)
 
 
 @frappe.whitelist()

@@ -4,7 +4,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from mkan_customization.purchasing_kpi import evaluations, export, scope, sources, summary, todo
+from mkan_customization import kpi_export
+from mkan_customization.purchasing_kpi import evaluations, scope, sources, summary, todo
 from mkan_customization.purchasing_kpi.attention import Attention
 from mkan_customization.purchasing_kpi.documents import Documents
 from mkan_customization.purchasing_kpi.evaluation_summary import EvaluationSummary
@@ -152,14 +153,12 @@ def get_document_summary(doctype, name):
 	return summary.get_summary(doctype, name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def export_excel(filters=None):
-	"""Download the workbook for the same filters and scope as the screen."""
+	"""Queue the workbook for the same filters and scope as the screen. The page downloads it when ready."""
 	_check_access()
-	filename, content = export.build_export(filters)
-	frappe.response["filename"] = filename
-	frappe.response["filecontent"] = content
-	frappe.response["type"] = "binary"
+	scope.resolve(filters)  # report bad filters or scope now, not from the background job
+	return kpi_export.start("purchasing", "mkan_customization.purchasing_kpi.export.build_export", filters)
 
 
 # Read-only methods the page may ask for together. Anything else must be called on its own.
