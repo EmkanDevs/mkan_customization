@@ -87,6 +87,18 @@ class TestCMSImport(FrappeTestCase):
 		self.assertFalse(doc.project)
 		self.assertEqual([r.project for r in doc.expenses], [self.p_name, None])
 
+	def test_attach_links(self):
+		doc = self.create([self.line()])
+		url = "https://apps.saadalessa.com/cmd/camps/1/abc.jpg"
+		lines = [{**self.line(), "LINK": url}, {**self.line(), "LINK": url}, {**self.line(), "LINK": None},
+		         {**self.line(), "LINK": "ftp://x/y.pdf"}]
+		sync.attach_links(doc.name, lines)
+		sync.attach_links(doc.name, lines)  # second call adds nothing
+		files = frappe.get_all("File", {"attached_to_doctype": "Expense Claim", "attached_to_name": doc.name},
+		                       ["file_url", "file_name", "is_private"])
+		self.assertEqual(len(files), 1)
+		self.assertEqual((files[0].file_url, files[0].file_name, files[0].is_private), (url, "abc.jpg", 0))
+
 	def test_imported_log_blocks_reimport(self):
 		self.assertFalse(sync.already_imported("CMS-TEST-LOG"))
 		# create_request_log commits, so insert the log directly here

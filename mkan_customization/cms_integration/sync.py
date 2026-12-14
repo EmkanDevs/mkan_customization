@@ -102,6 +102,37 @@ def clear_skip_logs(claim_id):
 		frappe.db.set_value("Integration Request", name, "status", "Completed")
 
 
+def attach_links(expense_claim, lines):
+	"""Attach each CMS LINK (receipt image or PDF) to the claim as an external link.
+
+	The links need CMS access to open, so they are stored as links, not downloaded.
+	A failure here never stops the import.
+	"""
+	seen = set()
+	for line in lines:
+		url = str(_g(line, "LINK") or "").strip()
+		if not url.lower().startswith(("http://", "https://")) or url in seen:
+			continue
+		seen.add(url)
+		try:
+			if frappe.db.exists(
+				"File", {"attached_to_doctype": "Expense Claim", "attached_to_name": expense_claim, "file_url": url}
+			):
+				continue
+			frappe.get_doc(
+				{
+					"doctype": "File",
+					"file_name": url.rstrip("/").rsplit("/", 1)[-1][:140],
+					"file_url": url,
+					"attached_to_doctype": "Expense Claim",
+					"attached_to_name": expense_claim,
+					"is_private": 0,
+				}
+			).insert(ignore_permissions=True)
+		except Exception:
+			frappe.log_error(title=f"CMS attachment failed: {expense_claim}", message=frappe.get_traceback())
+
+
 def log_imported(claim_id, expense_claim):
 	"""Remember that a CMS claim was imported, so deleting the Draft does not import it again.
 
@@ -331,6 +362,7 @@ def fetch_claims():
 		try:
 			doc = create_expense_claim(claim_id, lines, settings)
 			log_imported(claim_id, doc.name)
+			attach_links(doc.name, lines)
 			frappe.db.commit()
 			summary["created"] += 1
 			clear_skip_logs(claim_id)
@@ -360,6 +392,26 @@ def _record(summary, started=None):
 	)
 	frappe.db.commit()
 	return text
+
+
+def backfill_attachments():
+	"""Attach CMS links to Drafts imported before attachments were supported. Read-only on CMS."""
+	rows, skip = [], 0
+	for _page in range(PAGE_LIMIT):
+		payload, _res = request("GET", purpose="Backfill Attachments", params={"$skip": skip, "$top": PAGE_SIZE})
+		page = normalise_rows(payload)
+		rows += page
+		if not page or not (isinstance(payload, dict) and payload.get("hasMore")):
+			break
+		skip += len(page)
+	done = 0
+	for claim_id, lines in group_by_claim(rows).items():
+		name = frappe.db.get_value("Expense Claim", {"cms_claim_id": claim_id, "docstatus": 0}, "name")
+		if name:
+			attach_links(name, lines)
+			done += 1
+	frappe.db.commit()
+	return done
 
 
 # ---------------------------------------------------------------- jobs
