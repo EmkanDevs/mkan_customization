@@ -97,23 +97,17 @@ class BidTabulationDiscussion(Document):
 			self.final_supplier = final_supplier
 		else:
 			frappe.throw(_("No suppliers found in the discussion table."))
-		doc = frappe.db.sql("""
-			SELECT
-				sqi.name AS item_name, sq.name AS parent_name
-			FROM
-				`tabSupplier Quotation Item` sqi
-			JOIN
-				`tabSupplier Quotation` sq
-			ON
-				sqi.parent = sq.name
-			WHERE
-				sqi.request_for_quotation = %s
-		""", (self.request_for_quotation), as_dict=True)
-		
-		if doc:
-			for record in doc:
-				parent = frappe.get_doc("Supplier Quotation", record.parent_name)
-				self.db_set("supplier_quotation",parent.name)
+		# The Supplier Quotation must be the final supplier's own, not just any quotation of the RFQ.
+		# A quotation already chosen for this supplier is kept; otherwise take the latest one.
+		quotations = set_supplier_quotation_value(self.request_for_quotation, self.final_supplier)
+		if not quotations:
+			frappe.throw(
+				_("{0} has no submitted Supplier Quotation for {1}.").format(
+					self.final_supplier, self.request_for_quotation
+				)
+			)
+		if self.supplier_quotation not in quotations:
+			self.supplier_quotation = quotations[0]
 
 @frappe.whitelist()
 def set_supplier_quotation(request_for_quotation):
@@ -521,6 +515,7 @@ def set_supplier_quotation_value(request_for_quotation,supplier):
 		WHERE
 			sqi.request_for_quotation = %s and sq.supplier = %s and sq.docstatus = 1
 		GROUP BY sq.name, sq.supplier
+		ORDER BY sq.creation DESC
 	""", (request_for_quotation,supplier,), as_dict=True)
 
 	return [row.parent_name for row in doc]
