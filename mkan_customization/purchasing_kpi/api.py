@@ -13,7 +13,7 @@ from mkan_customization.purchasing_kpi.pipeline import Pipeline
 from mkan_customization.purchasing_kpi.spend import Spend
 from mkan_customization.purchasing_kpi.scope import MANAGER_ROLE, STAFF_ROLE
 
-# Purchase Manager sees own records only, like a Purchase User. Only MANAGER_ROLE sees the team.
+# Every allowed role sees the team and may pick any Buyer, but only MANAGER_ROLE may evaluate (see scope.py).
 ALLOWED_ROLES = (STAFF_ROLE, "Purchase Manager", MANAGER_ROLE, "System Manager")
 MAX_PAGE_SIZE = 100
 
@@ -22,10 +22,10 @@ MAX_PAGE_SIZE = 100
 def get_page_context():
 	"""Role flags for the UI."""
 	_check_access()
-	is_manager = scope.resolve()["is_manager"]
+	ctx = scope.resolve()
 	return {
-		"is_staff_only": not is_manager,
-		"can_evaluate": is_manager,
+		"is_staff_only": not ctx["is_manager"],
+		"can_evaluate": ctx["can_evaluate"],
 		"currency": erpnext.get_default_currency(),
 		"sources": [s.as_context() for s in sources.SOURCES],
 	}

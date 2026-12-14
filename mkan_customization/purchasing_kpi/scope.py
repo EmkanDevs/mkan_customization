@@ -9,9 +9,12 @@ from frappe import _
 from frappe.utils import date_diff, getdate, nowdate
 
 # ERPNext roles gate the page. Change them here only.
-# Anyone with STAFF_ROLE sees their own records. MANAGER_ROLE (and System Manager) sees the whole team and may evaluate.
+# Every role that can open the page sees the whole team and may pick any Buyer (client request, Dec 2026).
+# "View as Purchase User" narrows anyone to their own records. Only EVALUATOR_ROLES may evaluate and see other people's evaluations.
 STAFF_ROLE = "Purchase User"
 MANAGER_ROLE = "Procurement Manager"
+TEAM_VIEW_ROLES = (STAFF_ROLE, "Purchase Manager", MANAGER_ROLE, "System Manager")
+EVALUATOR_ROLES = (MANAGER_ROLE, "System Manager")
 # The own-records view a manager may switch to.
 STAFF_VIEW = "Purchase User"
 # The team is the active employees of these departments (and their sub-departments) who have a user.
@@ -30,8 +33,9 @@ def resolve(filters=None):
 	_set_date_range(filters)
 	filters.project = str(filters.get("project") or "").strip() or None
 
-	roles = frappe.get_roles()
-	is_manager = MANAGER_ROLE in roles or "System Manager" in roles
+	roles = set(frappe.get_roles())
+	is_manager = bool(roles & set(TEAM_VIEW_ROLES))
+	can_evaluate = bool(roles & set(EVALUATOR_ROLES))
 	# "View as Purchase User" only narrows to own records, so any role may ask for it.
 	staff_only = not is_manager or filters.get("view_as") == STAFF_VIEW
 
@@ -44,13 +48,27 @@ def resolve(filters=None):
 	if filters.get("buyer") and filters.buyer not in allowed_users:
 		frappe.throw(_("You cannot view data for this user."), frappe.PermissionError)
 
-	return {"filters": filters, "is_manager": is_manager, "staff_only": staff_only, "allowed_users": allowed_users}
+	return {
+		"filters": filters,
+		"is_manager": is_manager,
+		"can_evaluate": can_evaluate,
+		"staff_only": staff_only,
+		"allowed_users": allowed_users,
+	}
 
 
 def users_in_scope(ctx):
 	"""The users the page reports on: one if picked, else everyone allowed."""
 	picked = ctx["filters"].get("buyer")
 	return [picked] if picked else ctx["allowed_users"]
+
+
+def evaluation_users_in_scope(ctx):
+	"""Whose evaluations the caller may see. An evaluator sees everyone in scope, anyone else only their own."""
+	users = users_in_scope(ctx)
+	if ctx.get("can_evaluate"):
+		return users
+	return [user for user in users if user == frappe.session.user]
 
 
 def full_names(users):

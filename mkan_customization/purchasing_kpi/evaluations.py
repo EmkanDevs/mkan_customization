@@ -19,11 +19,12 @@ def list_evaluations(filters):
 	conds = {"docstatus": ["in", [0, 1]], "from_date": ["<=", f.to_date], "to_date": [">=", f.from_date]}
 	if f.get("buyer"):
 		conds["buyer"] = f.buyer
-	if ctx["staff_only"]:  # a staff user sees only their own submitted evaluations
+	own_only = ctx["staff_only"] or not ctx["can_evaluate"]
+	if own_only:  # anyone who cannot evaluate sees only their own submitted evaluations
 		conds.update(docstatus=1, buyer=frappe.session.user)
-	return frappe.get_list(  # staff have no doctype access; staff_only above limits the rows
+	return frappe.get_list(  # non-evaluators have no doctype access; own_only above limits the rows
 		DOCTYPE,
-		ignore_permissions=bool(ctx["staff_only"]),
+		ignore_permissions=own_only,
 		filters=conds,
 		fields=["name", "buyer", "buyer_name", "from_date", "to_date", "docstatus", "overall_score"],
 		order_by="from_date desc, creation desc",
