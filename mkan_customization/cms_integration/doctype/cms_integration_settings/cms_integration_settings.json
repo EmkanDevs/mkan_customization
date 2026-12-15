@@ -15,7 +15,6 @@
   "last_fetch_result",
   "claim_section",
   "company",
-  "default_expense_type",
   "default_cost_center",
   "default_expense_account",
   "payable_account",
@@ -24,9 +23,7 @@
   "new_claim_status",
   "skip_posted_update",
   "posted_status",
-  "paid_status",
-  "map_section",
-  "expense_code_map"
+  "paid_status"
  ],
  "fields": [
   {
@@ -94,13 +91,6 @@
    "options": "Company"
   },
   {
-   "description": "Used when a CMS Expense Code is not in the map below.",
-   "fieldname": "default_expense_type",
-   "fieldtype": "Link",
-   "label": "Default Expense Claim Type",
-   "options": "Expense Claim Type"
-  },
-  {
    "fieldname": "default_cost_center",
    "fieldtype": "Link",
    "label": "Default Cost Center",
@@ -137,19 +127,7 @@
    "label": "Status After Payment"
   },
   {
-   "fieldname": "map_section",
-   "fieldtype": "Section Break",
-   "label": "Expense Code Map"
-  },
-  {
-   "fieldname": "expense_code_map",
-   "fieldtype": "Table",
-   "label": "Expense Code Map",
-   "options": "CMS Expense Code Map",
-   "description": "Claims whose Expense Code has no Expense Claim Type here (and no default type) are skipped and logged."
-  },
-  {
-   "description": "Used when the Expense Code Map row has no Expense Account. Needed because the Expense Claim Types have no default account for the company.",
+   "description": "Used when the Expense Claim Type has no default account for the company.",
    "fieldname": "default_expense_account",
    "fieldtype": "Link",
    "label": "Default Expense Account",

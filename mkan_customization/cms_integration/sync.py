@@ -12,7 +12,7 @@ from frappe.utils.synchronization import filelock
 from mkan_customization.cms_integration.api_client import CMSAPIError, get_settings, request
 
 MAX_ATTEMPTS = 5
-TOTAL_TOLERANCE = 0.10  # CMS VAT is not always exactly 15%, ERPNext uses the rate on the ex-VAT amount
+TOTAL_TOLERANCE = 0.10  # per line: CMS VAT is not always exactly 15%, ERPNext uses the account's 15% rate
 PAGE_SIZE = 100
 PAGE_LIMIT = 50
 LIST_KEYS = ("data", "message", "result", "results", "claims", "items", "value")
@@ -133,12 +133,27 @@ def attach_links(expense_claim, lines):
 			frappe.log_error(title=f"CMS attachment failed: {expense_claim}", message=frappe.get_traceback())
 
 
+def release_cancelled_claims(claim_id):
+	"""cms_claim_id is unique, so take it off cancelled claims before the claim is imported again."""
+	for name in frappe.get_all("Expense Claim", {"cms_claim_id": claim_id, "docstatus": 2}, pluck="name"):
+		frappe.db.set_value("Expense Claim", name, "cms_claim_id", None, update_modified=False)
+		frappe.get_doc("Expense Claim", name).add_comment(
+			"Comment", _("CMS claim {0} was imported again, so its CMS id was moved to the new claim.").format(claim_id)
+		)
+
+
 def log_imported(claim_id, expense_claim):
 	"""Remember that a CMS claim was imported, so deleting the Draft does not import it again.
 
 	No reference fields are set, so the log does not block deleting the Expense Claim.
 	To import a claim again, delete its "Imported Claim" Integration Request first.
 	"""
+	if frappe.db.exists(
+		"Integration Request",
+		{"integration_request_service": "CMS Exposed Accounts", "request_description": "Imported Claim",
+		 "request_id": claim_id},
+	):
+		return
 	create_request_log(
 		data={"expense_claim": expense_claim},
 		service_name="CMS Exposed Accounts",
@@ -148,10 +163,17 @@ def log_imported(claim_id, expense_claim):
 	)
 
 
-def already_imported(claim_id):
+def already_imported(claim_id, ignore_log=False):
+	"""An Expense Claim exists for this CMS claim, or (unless ignore_log) it was imported before.
+
+	With ignore_log (Fetch Now) a cancelled claim does not count, so the claim is imported again.
+	"""
+	claim_filters = {"cms_claim_id": claim_id}
+	if ignore_log:
+		claim_filters["docstatus"] = ["<", 2]
 	return bool(
-		frappe.db.exists("Expense Claim", {"cms_claim_id": claim_id})
-		or frappe.db.exists(
+		frappe.db.exists("Expense Claim", claim_filters)
+		or (not ignore_log) and frappe.db.exists(
 			"Integration Request",
 			{"integration_request_service": "CMS Exposed Accounts", "request_description": "Imported Claim",
 			 "request_id": claim_id},
@@ -161,6 +183,31 @@ def already_imported(claim_id):
 
 def vat_rate(ex_vat, vat):
 	return round(flt(vat) / flt(ex_vat) * 100, 9) if flt(ex_vat) else 0
+
+
+def get_expense_type(description):
+	"""Return the Expense Claim Type named like the CMS Expense Description, or None."""
+	if not description:
+		return None
+	return frappe.db.get_value("Expense Claim Type", {"name": description}, "name")
+
+
+def get_default_approver(employee):
+	"""Expense approver from the Employee, else from the Employee's Department, never the employee themselves."""
+	emp = frappe.db.get_value("Employee", employee, ["expense_approver", "department", "user_id"], as_dict=True)
+	if not emp:
+		return None
+	candidates = [emp.expense_approver]
+	if emp.department:
+		candidates += frappe.get_all(
+			"Department Approver",
+			{"parent": emp.department, "parentfield": "expense_approvers"},
+			pluck="approver", order_by="idx",
+		)
+	for user in candidates:
+		if user and user != emp.user_id:
+			return user
+	return None
 
 
 def get_project(code):
@@ -197,9 +244,6 @@ def create_expense_claim(claim_id, lines, settings):
 			_("No active Employee found for Submitted By {0} / email {1}").format(submitted_by, email)
 		)
 
-	code_map = {
-		r.cms_expense_code.strip().lower(): r for r in settings.expense_code_map if r.expense_claim_type
-	}
 	company = settings.company or frappe.db.get_value("Employee", employee, "company")
 	approver_email = _g(first, "Approver Email")
 	approved_by = _g(first, "Approved By")
@@ -207,6 +251,8 @@ def create_expense_claim(claim_id, lines, settings):
 	if not approver and approved_by:
 		approver_emp = get_employee(approver_email, approved_by)
 		approver = frappe.db.get_value("Employee", approver_emp, "user_id") if approver_emp else None
+	if not approver:
+		approver = get_default_approver(employee)
 
 	doc = frappe.new_doc("Expense Claim")
 	doc.employee = employee
@@ -233,10 +279,16 @@ def create_expense_claim(claim_id, lines, settings):
 		if note and note not in project_notes:
 			project_notes.append(note)
 		code = str(_g(line, "Expense Code") or "").strip()
-		mapped = code_map.get(code.lower())
-		expense_type = mapped.expense_claim_type if mapped else settings.default_expense_type
+		description = str(_g(line, "Expense Description") or "").strip()
+		# The CMS Expense Description is the Expense Claim Type
+		expense_type = get_expense_type(description)
 		if not expense_type:
-			raise frappe.ValidationError(_("CMS Expense Code {0} has no Expense Claim Type in CMS Integration Settings").format(code))
+			raise frappe.ValidationError(
+				_("CMS Expense Description {0} (code {1}) is not an Expense Claim Type").format(description, code)
+			)
+		type_account = frappe.db.get_value(
+			"Expense Claim Account", {"parent": expense_type, "company": company}, "default_account"
+		)
 		ex_vat = flt(_g(line, "Amount Ex VAT"))
 		vat = flt(_g(line, "VAT Amount"))
 		if vat and not settings.vat_account_head:
@@ -248,11 +300,10 @@ def create_expense_claim(claim_id, lines, settings):
 				"expense_date": getdate(_g(line, "Invoice Date")),
 				"expense_type": expense_type,
 				"description": _g(line, "Expense Description"),
-				"default_account": (mapped.expense_account if mapped else None) or settings.default_expense_account,
+				"default_account": type_account or settings.default_expense_account,
 				"amount": ex_vat,
 				"sanctioned_amount": ex_vat,
-				"cost_center": (mapped.cost_center if mapped and mapped.cost_center else None)
-				or settings.default_cost_center,
+				"cost_center": settings.default_cost_center,
 				"project": project,
 			},
 		)
@@ -268,12 +319,15 @@ def create_expense_claim(claim_id, lines, settings):
 
 	frappe.db.savepoint("cms_claim")
 	try:
+		release_cancelled_claims(claim_id)
 		doc.insert(ignore_permissions=True)
 		# mkan_customization rebuilds the tax rows after the standard totals run, so the first
 		# save leaves VAT out of grand_total. A second save puts it in.
 		doc.save(ignore_permissions=True)
 		diff = flt(doc.grand_total) - expected_total
-		if abs(diff) > TOTAL_TOLERANCE:
+		# The VAT rate on each row is fetched from the VAT account (15%), so a CMS VAT that is not
+		# exactly 15% differs a little per line: allow the tolerance once per line
+		if abs(diff) > TOTAL_TOLERANCE * max(len(lines), 1):
 			raise frappe.ValidationError(
 				_("Total mismatch for {0}: ERPNext {1}, CMS {2}").format(
 					claim_id, doc.grand_total, expected_total
@@ -315,8 +369,11 @@ def mark_posted(expense_claim):
 
 
 # ---------------------------------------------------------------- fetch
-def fetch_claims():
-	"""Fetch from CMS and import new claims. Returns a summary dict."""
+def fetch_claims(ignore_imported_log=False):
+	"""Fetch from CMS and import new claims. Returns a summary dict.
+
+	ignore_imported_log: also import claims that were imported before but whose Expense Claim is gone.
+	"""
 	settings = get_settings()
 	summary = {"fetched": 0, "created": 0, "skipped": 0, "errors": []}
 
@@ -353,7 +410,7 @@ def fetch_claims():
 		if settings.new_claim_status and status != settings.new_claim_status:
 			summary["skipped"] += 1
 			continue
-		if already_imported(claim_id):
+		if already_imported(claim_id, ignore_imported_log):
 			summary["skipped"] += 1
 			continue
 		if not settings.new_claim_status and status in skip_status:
@@ -415,13 +472,13 @@ def backfill_attachments():
 
 
 # ---------------------------------------------------------------- jobs
-def run_fetch():
+def run_fetch(ignore_imported_log=False):
 	"""Fetch and record the result. Runs in a background job, one at a time."""
 	started = now_datetime()
 	try:
 		with filelock("cms_fetch", timeout=0):
 			try:
-				return _record(fetch_claims(), started)
+				return _record(fetch_claims(ignore_imported_log), started)
 			except CMSAPIError as e:
 				frappe.log_error(title="CMS fetch failed", message=str(e))
 				text = f"Failed: {e}"
@@ -486,7 +543,7 @@ def test_connection():
 
 @frappe.whitelist(methods=["POST"])
 def fetch_now():
-	"""Queue a fetch. It runs in the background so a big backlog cannot time out the request."""
+	"""Queue a fetch that skips the Imported Claim check. Runs in the background so a big backlog cannot time out the request."""
 	frappe.only_for(("System Manager", "Accounts Manager"))
 	if is_job_enqueued("cms_fetch"):
 		return _("A fetch is already queued or running.")
@@ -496,5 +553,6 @@ def fetch_now():
 		timeout=1800,
 		job_id="cms_fetch",
 		deduplicate=True,
+		ignore_imported_log=True,
 	)
 	return _("Fetch queued. Reload this page in a minute to see Last Fetch Result.")

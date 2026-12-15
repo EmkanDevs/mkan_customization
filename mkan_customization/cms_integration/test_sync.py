@@ -32,11 +32,10 @@ class TestCMSImport(FrappeTestCase):
 		return doc.name
 
 	def line(self, erp_code=None, vat=0, ex_vat=100):
-		code_map = [r.cms_expense_code for r in self.settings.expense_code_map]
 		return {
 			"Claim ID": "CMS-TEST-CLAIM", "Current Status": "Approved", "Submitted By": self.employee,
-			"Expense Code": code_map[0] if code_map else "X", "Amount Ex VAT": ex_vat,
-			"VAT Amount": vat, "Invoice Date": "2026-12-01", "Expense Description": "test",
+			"Expense Code": "X", "Expense Description": "Gas", "Amount Ex VAT": ex_vat,
+			"VAT Amount": vat, "Invoice Date": "2026-12-01",
 			"ERP Next Code": erp_code,
 		}
 
@@ -59,6 +58,29 @@ class TestCMSImport(FrappeTestCase):
 		self.counter = getattr(self, "counter", 0) + 1
 		with patch.object(webhook, "send_paid"):
 			return sync.create_expense_claim(f"CMS-TEST-CLAIM-{self.counter}", lines, self.settings)
+
+	def test_expense_type_from_description(self):
+		self.assertEqual(sync.get_expense_type("Gas"), "Gas")
+		self.assertEqual(sync.get_expense_type("  "), None)
+		self.assertIsNone(sync.get_expense_type("No such type zzz"))
+		line = {**self.line(), "Expense Description": "Gas"}
+		self.assertEqual(self.create([line]).expenses[0].expense_type, "Gas")
+
+	def test_default_approver(self):
+		# Department approver is used, but never the employee's own user
+		dept = frappe.db.get_value("Department", {"name": ["like", "Camp%"]}, "name")
+		approver = frappe.db.get_value("Department Approver", {"parent": dept, "parentfield": "expense_approvers"}, "approver") if dept else None
+		others = frappe.get_all("Employee", {"department": dept, "status": "Active", "user_id": ["in", ["", None]]}, pluck="name", limit=1) if dept else []
+		if not approver or not others:
+			self.skipTest("No Camp department approver on this site")
+		self.assertEqual(sync.get_default_approver(others[0]), approver)
+		frappe.db.set_value("Employee", others[0], "user_id", approver)
+		self.assertIsNone(sync.get_default_approver(others[0]))
+
+	def test_unknown_description_is_rejected(self):
+		line = {**self.line(), "Expense Description": "No such type zzz"}
+		with self.assertRaises(frappe.ValidationError):
+			self.create([line])
 
 	def test_always_draft_with_project(self):
 		for vat in (0, 15):
@@ -113,6 +135,27 @@ class TestCMSImport(FrappeTestCase):
 			 "request_description": "Imported Claim", "request_id": "CMS-TEST-LOG", "status": "Completed"}
 		).insert(ignore_permissions=True)
 		self.assertTrue(sync.already_imported("CMS-TEST-LOG"))
+
+	def test_ignore_log_bypass(self):
+		frappe.get_doc(
+			{"doctype": "Integration Request", "integration_request_service": "CMS Exposed Accounts",
+			 "request_description": "Imported Claim", "request_id": "CMS-TEST-LOGONLY", "status": "Completed"}
+		).insert(ignore_permissions=True)
+		self.assertTrue(sync.already_imported("CMS-TEST-LOGONLY"))
+		self.assertFalse(sync.already_imported("CMS-TEST-LOGONLY", ignore_log=True))
+		doc = self.create([self.line()])
+		self.assertTrue(sync.already_imported(doc.cms_claim_id, ignore_log=True))  # a real claim still blocks
+
+	def test_cancelled_claim_is_reimported_by_fetch_now(self):
+		old = self.create([self.line()])
+		frappe.db.set_value("Expense Claim", old.name, "docstatus", 2)
+		cid = old.cms_claim_id
+		self.assertTrue(sync.already_imported(cid))
+		self.assertFalse(sync.already_imported(cid, ignore_log=True))
+		with patch.object(webhook, "send_paid"):
+			new = sync.create_expense_claim(cid, [self.line()], self.settings)
+		self.assertEqual(new.cms_claim_id, cid)
+		self.assertIsNone(frappe.db.get_value("Expense Claim", old.name, "cms_claim_id"))
 
 	# ---- fetch_claims pagination checks (CMS is mocked)
 	def fetch(self, pages):
