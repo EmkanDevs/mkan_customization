@@ -14,13 +14,18 @@ STAFF_ROLE = "Accounts User"
 MANAGER_ROLE = "Accounts Manager"
 # The own-records view a manager may switch to.
 STAFF_VIEW = "Accounts User"
-# The team is the active employees of these departments (and their sub-departments) who have a user.
+# The team is the active employees who have a user and work in these departments (or their sub-departments),
+# and every user who has one of these roles, employee or not. Sales staff raise the Sales Invoices.
 DEPARTMENT_LABELS = ("Finance", "Accounts", "Accounting")
+TEAM_ROLES = ("Sales Manager", "Sales User")
 MAX_RANGE_DAYS = 366
 
 _TEAM_SQL = """
 	SELECT e.user_id FROM `tabEmployee` e
 	WHERE e.status = 'Active' AND e.department IN %(departments)s AND IFNULL(e.user_id, '') != ''
+	UNION
+	SELECT r.parent FROM `tabHas Role` r
+	WHERE r.parenttype = 'User' AND r.role IN %(team_roles)s AND r.parent != 'Administrator'
 """
 
 
@@ -64,7 +69,7 @@ def full_names(users):
 
 
 def team():
-	"""Enabled users who are active employees of an accounts department."""
+	"""Enabled users who are active employees of an accounts department, or who have a sales role."""
 	return list(_team())
 
 
@@ -74,7 +79,7 @@ def _team():
 	return tuple(
 		frappe.db.sql_list(
 			f"SELECT u.name FROM `tabUser` u WHERE u.enabled = 1 AND u.name IN ({_TEAM_SQL})",
-			{"departments": departments()},
+			{"departments": departments(), "team_roles": TEAM_ROLES},
 		)
 	)
 
@@ -92,7 +97,8 @@ def get_team_users_query(doctype, txt, searchfield, start, page_len, filters, as
 		ORDER BY u.full_name ASC
 		LIMIT %(start)s, %(page_len)s
 		""",
-		{"txt": f"%{txt}%", "start": start, "page_len": page_len, "departments": departments()},
+		{"txt": f"%{txt}%", "start": start, "page_len": page_len, "departments": departments(),
+			"team_roles": TEAM_ROLES},
 		as_dict=as_dict,
 	)
 
