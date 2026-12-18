@@ -54,10 +54,18 @@ def make_stock_entry(source_name, target_doc=None):
 		if source_parent.material_request_type == "Material Transfer":
 			target.s_warehouse = obj.from_warehouse
 
+		# Project of the row, else the Project of the Material Request
+		target.project = obj.project or source_parent.get("custom_project")
+
 	def set_missing_values(source, target):
 		target.purpose = source.material_request_type
 		target.from_warehouse = source.set_from_warehouse
 		target.to_warehouse = source.set_warehouse
+		# Project of the Material Request, else the one Project all rows share
+		row_projects = {row.project for row in target.items}
+		target.project = source.get("custom_project") or (
+			row_projects.pop() if len(row_projects) == 1 else None
+		)
 
 		if source.job_card:
 			target.purpose = "Material Transfer for Manufacture"
