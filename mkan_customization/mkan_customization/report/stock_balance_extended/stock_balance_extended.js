@@ -168,4 +168,4 @@ frappe.query_reports["Stock Balance Extended"] = {
 	},
 };
 
-erpnext.utils.add_inventory_dimensions("Stock Balance", 8);
+erpnext.utils.add_inventory_dimensions("Stock Balance Extended", 8);

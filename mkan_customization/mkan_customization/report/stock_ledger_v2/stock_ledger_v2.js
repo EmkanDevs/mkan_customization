@@ -158,5 +158,5 @@ frappe.query_reports["Stock Ledger V2"] = {
 	},
 };
 
-erpnext.utils.add_inventory_dimensions("Stock Balance", 8);
+erpnext.utils.add_inventory_dimensions("Stock Ledger V2", 8);
 

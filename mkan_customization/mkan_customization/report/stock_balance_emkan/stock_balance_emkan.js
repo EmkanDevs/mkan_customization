@@ -154,4 +154,4 @@ frappe.query_reports["Stock Balance emkan"] = {
 	},
 };
 
-erpnext.utils.add_inventory_dimensions("Stock Balance", 8);
+erpnext.utils.add_inventory_dimensions("Stock Balance emkan", 8);

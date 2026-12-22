@@ -151,4 +151,4 @@ frappe.query_reports["Stock Ledger V3"] = {
 	},
 };
 
-erpnext.utils.add_inventory_dimensions("Stock Ledger", 10);
+erpnext.utils.add_inventory_dimensions("Stock Ledger V3", 10);
