@@ -1,0 +1,47 @@
+{
+ "custom_fields": [
+  {
+   "allow_on_submit": 0,
+   "default": "0",
+   "description": null,
+   "docstatus": 0,
+   "dt": "Purchase Order",
+   "fieldname": "custom_is_spare_parts",
+   "fieldtype": "Check",
+   "hidden": 0,
+   "in_list_view": 0,
+   "in_standard_filter": 1,
+   "insert_after": "is_subcontracted",
+   "label": "Is Spare Parts",
+   "module": "Mkan Customization",
+   "name": "Purchase Order-custom_is_spare_parts",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1,
+   "reqd": 0
+  },
+  {
+   "allow_on_submit": 0,
+   "default": "0",
+   "description": null,
+   "docstatus": 0,
+   "dt": "Purchase Order",
+   "fieldname": "custom_is_spare_parts_manual",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "insert_after": "custom_is_spare_parts",
+   "label": "Is Spare Parts Set Manually",
+   "module": "Mkan Customization",
+   "name": "Purchase Order-custom_is_spare_parts_manual",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1,
+   "reqd": 0
+  }
+ ],
+ "custom_perms": [],
+ "doctype": "Purchase Order",
+ "links": [],
+ "property_setters": [],
+ "sync_on_migrate": 1
+}

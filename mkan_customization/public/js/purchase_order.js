@@ -284,3 +284,19 @@ function get_total_before_discount(frm) {
     frm.cscript.calculate_taxes_and_totals();
     return flt(frm.doc[frappe.model.scrub(frm.doc.apply_discount_on)]);
 }
+
+// Is Spare Parts: set on save from the item groups. Only these roles can
+// change it by hand, and a manual value is then kept on later saves.
+const SPARE_PARTS_OVERRIDE_ROLES = ["System Manager", "Procurement Manager"];
+
+frappe.ui.form.on("Purchase Order", {
+    refresh(frm) {
+        const can_override = SPARE_PARTS_OVERRIDE_ROLES.some((role) => frappe.user.has_role(role));
+        frm.set_df_property("custom_is_spare_parts", "read_only", can_override ? 0 : 1);
+    },
+
+    custom_is_spare_parts(frm) {
+        if (frm.fields_dict.custom_is_spare_parts.df.read_only) return;
+        frm.set_value("custom_is_spare_parts_manual", 1);
+    },
+});

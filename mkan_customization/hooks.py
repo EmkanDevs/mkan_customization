@@ -186,6 +186,7 @@ doc_events = {
         "validate": [
             "mkan_customization.mkan_customization.doc_events.purchase_order.after_insert",
             "mkan_customization.mkan_customization.doc_events.additional_discount.set_percentage_from_discount_amount",
+            "mkan_customization.mkan_customization.doc_events.spare_parts.set_is_spare_parts",
         ],
         # "on_update": "mkan_customization.mkan_customization.doctype.po_amendment_log.po_amendment_log.on_purchase_order_change",
         # "on_submit": "mkan_customization.mkan_customization.doctype.po_amendment_log.po_amendment_log.on_purchase_order_change",
