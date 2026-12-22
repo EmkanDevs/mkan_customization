@@ -6,6 +6,7 @@ from frappe.utils import cint
 from mkan_customization import kpi_export
 from mkan_customization.it_kpi import company, evaluations, scope, summary, todo
 from mkan_customization.it_kpi.attention import Attention
+from mkan_customization.it_kpi.changes import Changes
 from mkan_customization.it_kpi.evaluation_summary import EvaluationSummary
 from mkan_customization.it_kpi.inventory import Assets, Sims
 from mkan_customization.it_kpi.overview import Overview, team_average
@@ -166,6 +167,13 @@ def get_attention(filters=None):
 @frappe.whitelist()
 def get_attention_rows(filters=None, kind="pending", limit=10, offset=0, search=None):
 	return Attention(_resolve(filters)).rows(kind, _limit(limit), _offset(offset), search)
+
+
+@frappe.whitelist()
+def get_recent_changes(filters=None, hours=72, limit=10, offset=0, search=None, doctype=None):
+	"""Records created or updated in the last `hours`, newest first. The window replaces the period filter.
+	`doctype` shows one record type only, such as "Task". Changes ignores an unknown one."""
+	return Changes(_resolve(filters), hours).rows(_limit(limit), _offset(offset), search, doctype)
 
 
 @frappe.whitelist()

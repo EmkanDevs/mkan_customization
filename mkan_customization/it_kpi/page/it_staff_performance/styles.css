@@ -589,6 +589,60 @@ body[data-route="it-staff-performance"] .it-company-pick { cursor: pointer; }
 .it-nudge-x { font-size: 18px; line-height: 1; text-decoration: none; }
 [data-theme="dark"] body[data-route="it-staff-performance"] .it-nudge { background: #3a2f0b; border-color: #8a6d12; color: #fcd34d; }
 
+/* Live updates: a banner that says which numbers changed, and a short glow on those cards. */
+.it-live-banner { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin: 0 0 10px;
+	padding: 9px 12px; border: 1px solid #93c5fd; border-radius: 8px; background: #eff6ff; color: #1e3a8a; font-size: 13px; }
+.it-live-x { cursor: pointer; font-size: 18px; line-height: 1; text-decoration: none; }
+[data-theme="dark"] body[data-route="it-staff-performance"] .it-live-banner { background: #10223f; border-color: #1e4f91; color: #bfdbfe; }
+.kpi-stat.it-live-changed { box-shadow: 0 0 0 2px #3b82f6; transition: box-shadow 0.3s; }
+/* The number on a changed card flips over to its new value. */
+.kpi-stat.it-live-flip .kpi-stat-value { animation: it-flip 0.7s ease-out; transform-origin: center; }
+@keyframes it-flip { from { transform: perspective(400px) rotateX(-90deg); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Recent Changes list: the time window buttons, and a short highlight on rows that a live update added. */
+.it-changes .kpi-box-title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.it-changes .it-actions { margin-left: auto; }
+.it-changes tr td { transition: background-color 0.6s; }
+.it-changes tr.it-live-new td { background: #dbeafe; }
+/* A new row flips down into place at the top of the list. */
+.it-changes tr.it-live-new td { animation: it-row-in 0.7s ease-out both; transform-origin: top; }
+@keyframes it-row-in { from { transform: perspective(600px) rotateX(-80deg); opacity: 0; } to { transform: none; opacity: 1; } }
+/* The list keeps a fixed height and revolves through its rows by itself (ItAutoScroll). The rows fade out at the
+   bottom edge while it moves, so they seem to roll out of view rather than get cut off. */
+.it-changes .kpi-scroll.it-body { max-height: 420px; }
+.it-changes .kpi-scroll.it-body.it-revolving { -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent);
+	mask-image: linear-gradient(to bottom, #000 80%, transparent); }
+.it-feed-pause { min-width: 64px; }
+[data-theme="dark"] body[data-route="it-staff-performance"] .it-changes tr.it-live-new td { background: #10223f; }
+.it-change-text { font-size: 12px; color: var(--text-muted); }
+.kpi-pill-blue { background: #dbeafe; color: #1e40af; }
+
+/* Dashboard ticker: the latest changes scroll from right to left, and stop under the mouse. */
+.it-ticker { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; padding: 6px 12px; border: 1px solid var(--border-color);
+	border-radius: 8px; background: var(--card-bg); font-size: 13px; }
+.it-ticker-label { flex: none; font-weight: 600; color: #1e3a8a; }
+.it-ticker-label::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%;
+	background: #22c55e; vertical-align: middle; }
+.it-ticker-window { flex: 1; min-width: 0; overflow: hidden; }
+.it-ticker-track { display: inline-flex; white-space: nowrap; }
+.it-ticker-track.it-moving { animation: it-ticker-move linear infinite; }
+.it-ticker:hover .it-ticker-track { animation-play-state: paused; }
+.it-ticker-copy { display: inline-flex; }
+.it-ticker-item { display: inline-flex; align-items: center; gap: 6px; padding-right: 32px; }
+.it-ticker-all { flex: none; cursor: pointer; font-weight: 600; }
+/* A change that came in while the page was open has a "New" badge that pulses. */
+.it-ticker-badge { padding: 1px 6px; border-radius: 4px; background: #f59e0b; color: #fff; font-size: 11px; font-weight: 700;
+	text-transform: uppercase; animation: it-pulse 1.2s ease-in-out 6; }
+@keyframes it-pulse { 50% { opacity: 0.35; } }
+@keyframes it-ticker-move { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+	.it-ticker-track.it-moving { animation: none; }
+	.it-ticker-window { overflow-x: auto; }
+	.kpi-stat.it-live-flip .kpi-stat-value, .it-changes tr.it-live-new td, .it-ticker-badge { animation: none; }
+}
+[data-theme="dark"] body[data-route="it-staff-performance"] .it-ticker-label { color: #bfdbfe; }
+[data-theme="dark"] body[data-route="it-staff-performance"] .kpi-pill-blue { background: #10223f; color: #bfdbfe; }
+
 /* Team average under a card, and the row under one person in the Performance Report. */
 .it-team { margin-top: 4px; font-size: 12px; color: var(--text-muted); }
 .it-team b { color: var(--text-color); }
@@ -611,3 +665,120 @@ body[data-route="it-staff-performance"] .page-container { overflow-x: clip; }
 [data-theme="dark"] body[data-route="it-staff-performance"] .kpi-eval-card b,
 [data-theme="dark"] body[data-route="it-staff-performance"] .kpi-eval-head b,
 [data-theme="dark"] body[data-route="it-staff-performance"] .kpi-eval-remarks b { color: var(--text-color) !important; }
+
+/* ---------- motion (effects.js, changes_view.js): cards rise in and count up, rows rise in, live marks ---------- */
+/* A card that shows for the first time rises in, a little after the one before it. */
+.kpi-stat.it-rise { animation: it-card-rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes it-card-rise { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+/* Numbers keep their width while they count, so the card does not shake. */
+body[data-route="it-staff-performance"] .kpi-stat-value { font-variant-numeric: tabular-nums; }
+/* A card whose number changed live: a light sweeps across it. */
+.kpi-stat.it-live-changed::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+	background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.7) 50%, transparent 65%);
+	background-size: 250% 100%; animation: it-shine 1.1s ease-out 2; }
+[data-theme="dark"] body[data-route="it-staff-performance"] .kpi-stat.it-live-changed::after {
+	background-image: linear-gradient(110deg, transparent 35%, rgba(147, 197, 253, 0.25) 50%, transparent 65%); }
+@keyframes it-shine { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+/* A red Needs Attention card with work waiting: a soft ring spreads from its icon. */
+.kpi-stat.it-alert .it-card-icon { animation: it-ring 2.4s ease-out infinite; }
+@keyframes it-ring {
+	0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--card-accent, #dc2626) 45%, transparent); }
+	70%, 100% { box-shadow: 0 0 0 12px transparent; }
+}
+
+/* Recent Changes: rows of a fresh list rise in one after another, and a bar in the colour of what happened. */
+.it-changes tr.it-row-rise td { animation: it-row-rise 0.45s ease-out both; animation-delay: var(--it-delay, 0ms); }
+@keyframes it-row-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.it-changes .kpi-table td:first-child { position: relative; padding-left: 14px; }
+.it-ev-bar { position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0; background: #f59e0b; }
+.it-ev-green { background: #22c55e; }
+.it-ev-slate { background: #94a3b8; }
+.it-ev-red { background: #ef4444; }
+.it-ev-blue { background: #3b82f6; }
+/* "Live" next to the list title, with a dot that pulses. */
+.it-live-tag { display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; padding: 1px 8px 1px 6px; border-radius: 999px;
+	background: #dcfce7; color: #166534; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+	vertical-align: middle; }
+.it-live-tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #22c55e; animation: it-dot 1.6s ease-out infinite; }
+[data-theme="dark"] body[data-route="it-staff-performance"] .it-live-tag { background: #0f2e1b; color: #86efac; }
+@keyframes it-dot {
+	0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6); }
+	70%, 100% { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); }
+}
+
+/* Ticker: the green dot pulses, the items fade in and out at both edges, and an item lifts under the mouse. */
+.it-ticker-label::before { animation: it-dot 1.6s ease-out infinite; }
+.it-ticker-window { -webkit-mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+	mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent); }
+.it-ticker-item { transition: transform 0.15s ease; }
+.it-ticker-item:hover { transform: translateY(-1px); }
+
+@media (prefers-reduced-motion: reduce) {
+	.kpi-stat.it-rise, .kpi-stat.it-live-changed::after, .kpi-stat.it-alert .it-card-icon, .it-changes tr.it-row-rise td,
+	.it-live-tag::before, .it-ticker-label::before { animation: none; }
+}
+
+/* ---------- more motion: spotlight row, running border, card tilt, icon bob, tab slide, banner drop, shimmer ---------- */
+/* The row passing the middle of the turning list is lit up, and its colour bar grows and glows. */
+.it-changes .it-revolving tbody tr td { transition: background-color 0.35s ease; }
+.it-changes .it-revolving tr.it-focus td { background: color-mix(in srgb, #3b82f6 8%, var(--card-bg)); }
+.it-changes .it-revolving tr.it-focus td:first-child { font-weight: 600; }
+.it-ev-bar { color: #f59e0b; transition: width 0.3s ease, box-shadow 0.3s ease; }
+.it-changes tr.it-focus .it-ev-bar { width: 5px; box-shadow: 0 0 8px currentColor; }
+.it-ev-green { color: #22c55e; } .it-ev-slate { color: #94a3b8; } .it-ev-red { color: #ef4444; } .it-ev-blue { color: #3b82f6; }
+
+/* A light runs round the border of the Recent Changes box, so it reads as live. */
+@property --it-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+.it-changes.kpi-box { position: relative; }
+.it-changes.kpi-box::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none;
+	background: conic-gradient(from var(--it-angle), transparent 0 68%, #3b82f6 80%, #22c55e 88%, transparent 96%);
+	-webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+	mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+	animation: it-spin 6s linear infinite; }
+@keyframes it-spin { to { --it-angle: 360deg; } }
+
+/* Cards tilt toward the mouse (effects.js), with a soft light under it. */
+body[data-route="it-staff-performance"] .kpi-stat { transition: transform 0.15s ease-out, box-shadow 0.15s ease-out; }
+body[data-route="it-staff-performance"] .kpi-stat.it-tilt { box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12); z-index: 1; }
+.kpi-stat.it-tilt::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+	background: radial-gradient(circle at var(--it-mx, 50%) var(--it-my, 50%), rgba(255, 255, 255, 0.45), transparent 55%); }
+[data-theme="dark"] body[data-route="it-staff-performance"] .kpi-stat.it-tilt::before {
+	background: radial-gradient(circle at var(--it-mx, 50%) var(--it-my, 50%), rgba(147, 197, 253, 0.12), transparent 55%); }
+/* The icon bobs while the mouse is on its card. A red card keeps its ring too. */
+.kpi-stat:hover .it-card-icon { animation: it-bob 1.2s ease-in-out infinite; }
+.kpi-stat.it-alert:hover .it-card-icon { animation: it-ring 2.4s ease-out infinite, it-bob 1.2s ease-in-out infinite; }
+@keyframes it-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
+
+/* A tab slides in when opened. */
+.it-tab-in { animation: it-tab-in 0.35s ease-out; }
+@keyframes it-tab-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* The live banner drops in with a small bounce. */
+.it-live-banner.it-pop { animation: it-pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+@keyframes it-pop { from { opacity: 0; transform: translateY(-12px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+/* The newest change in the list and in the strip has a shimmer running across its label. */
+.it-changes tbody tr:first-child .kpi-pill,
+.it-ticker-copy:first-child .it-ticker-item:first-child .kpi-pill {
+	background-image: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.75) 50%, transparent 70%);
+	background-size: 250% 100%; animation: it-shimmer 2.4s ease-in-out infinite; }
+@keyframes it-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+	.it-changes.kpi-box::before, .kpi-stat:hover .it-card-icon, .kpi-stat.it-alert:hover .it-card-icon, .it-tab-in,
+	.it-live-banner.it-pop, .it-changes tbody tr:first-child .kpi-pill,
+	.it-ticker-copy:first-child .it-ticker-item:first-child .kpi-pill { animation: none; }
+}
+
+/* The turning list as a drum (ItAutoScroll.spotlight): rows tip back, shrink and fade toward the top and bottom
+   edges, and come forward in the middle. Under the mouse the rows lie flat, so a record is easy to read and click. */
+.it-changes .it-revolving tbody tr {
+	transform: perspective(900px) rotateX(calc(var(--it-d, 0) * -38deg)) scale(calc(1 - var(--it-a, 0) * 0.08));
+	opacity: calc(1 - var(--it-a, 0) * 0.55);
+	transform-origin: center;
+	will-change: transform, opacity;
+}
+.it-changes .it-revolving:hover tbody tr { transform: none; opacity: 1; transition: transform 0.3s ease, opacity 0.3s ease; }
+
+/* The record type picker next to the time window buttons in Recent Changes. */
+.it-change-type { display: inline-block; width: auto; height: 24px; padding: 0 22px 0 8px; font-size: 12px; vertical-align: middle; }

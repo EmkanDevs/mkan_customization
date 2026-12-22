@@ -13,6 +13,7 @@ from openpyxl.utils import get_column_letter
 
 from mkan_customization.it_kpi import company, evaluations, scope
 from mkan_customization.it_kpi.attention import Attention
+from mkan_customization.it_kpi.changes import MAX_PAGE_SIZE, Changes
 from mkan_customization.it_kpi.evaluation_summary import EvaluationSummary
 from mkan_customization.it_kpi.inventory import Assets, Sims
 from mkan_customization.it_kpi.overview import Overview
@@ -50,6 +51,7 @@ class SheetWriter:
 		self.projects()
 		self.evaluations()
 		self.attention()
+		self.changes()
 
 	def summary(self):
 		head = ["IT User", "Tickets Assigned", "Tickets Closed", "Tickets Open", "Avg Days to Close",
@@ -141,6 +143,25 @@ class SheetWriter:
 		head = ["Issue", "Document Type", "Document", "Title", "Person", "Since", "Age (days)"]
 		data = [[r["label"], r["doctype"], r["name"], r["title"], r["who"], r["since"], r["age_days"]] for r in rows]
 		self._sheet("Needs Attention", head, data, note)
+
+	def changes(self):
+		# The list's own time window (24 hours to 30 days) and record type from the page, not the period.
+		# Changes checks both values.
+		changes = Changes(self.ctx, self.ctx["filters"].get("change_hours"))
+		rows, total = [], None
+		while total is None or len(rows) < min(total, ROW_LIMIT):
+			page = changes.rows(limit=MAX_PAGE_SIZE, offset=len(rows), doctype=self.ctx["filters"].get("change_doctype"))
+			total = page["total"]
+			if not page["rows"]:
+				break
+			rows.extend(page["rows"])
+		rows = rows[:ROW_LIMIT]
+		head = ["When", "What Happened", "Document Type", "Document", "Title", "What Changed", "Status Now", "Changed By"]
+		data = [
+			[r["changed_at"], r["event"], r["doctype"], r["name"], r["title"], r["change"], r["status"], r["by"]]
+			for r in rows
+		]
+		self._sheet("Recent Changes", head, data, self._cut_note({"total": total}))
 
 	def _question_averages(self):
 		rows = EvaluationSummary(self.ctx).by_question()

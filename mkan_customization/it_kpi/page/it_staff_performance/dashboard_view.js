@@ -23,6 +23,7 @@ class ItDashboard {
 		const panes = IT_DETAILS.map(([key]) => `<div class="it-detail-pane" data-detail="${key}" style="display:none"></div>`).join("");
 		this.$root = $(`
 			<div>
+				<div class="it-ticker-slot"></div>
 				<div class="it-todo-slot"></div>
 				<div class="kpi-cards it-summary"></div>
 				<div class="kpi-box it-companies-box" style="display:none">
@@ -41,6 +42,7 @@ class ItDashboard {
 				</div>
 				${panes}
 			</div>`).appendTo(parent);
+		this.ticker = new ItTicker({ parent: this.$root.find(".it-ticker-slot"), call, on_see_all: () => on_drill({ tab: "attention" }) });
 		this.todo = new ItTodo({ parent: this.$root.find(".it-todo-slot"), call, personal, on_drill });
 		this.build_views();
 		this.$root.on("change", ".it-chart-type", (e) => this.set_chart("type", e.target.value));
@@ -76,7 +78,20 @@ class ItDashboard {
 	}
 
 	load() {
+		this.load_cards();
+		this.show_detail(this.detail, this.detail_opts);
+		this.detail_opts = {};
+	}
+
+	// A live update: new numbers and charts, and the records below keep the person's place.
+	live() {
+		this.load_cards();
+		this.views[this.detail].live();
+	}
+
+	load_cards() {
 		const token = (this.token = (this.token || 0) + 1);
+		this.ticker.load();
 		this.todo.load();
 		// On one person's page, the team average is fetched with the cards so they appear together.
 		const team = this.personal() ? this.fetch_team() : Promise.resolve(null);
@@ -85,8 +100,6 @@ class ItDashboard {
 			this.render(data, avg && avg.available ? avg : null);
 			this.load_companies(data, token);
 		});
-		this.show_detail(this.detail, this.detail_opts);
-		this.detail_opts = {};
 	}
 
 	// The By Company table only shows when the page includes non-CPC work. It lists every non-CPC company, with the picked one marked.

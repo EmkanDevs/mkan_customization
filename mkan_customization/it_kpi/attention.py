@@ -1,7 +1,8 @@
 """Things that need attention: work that is waiting, and records that look wrong.
 
 Two groups, both shown as counts and as lists of records:
-- pending: unassigned and aged tickets, overdue tasks, SIM requests not yet approved.
+- pending: unassigned and aged tickets, open tickets with no action for days, overdue tasks,
+  SIM requests not yet approved.
 - accuracy: reopened and cancelled requests, closed tickets with missing data,
   assets and SIMs in use with no holder.
 Pending items are a snapshot of now. Reopened and cancelled use the chosen
@@ -20,6 +21,7 @@ from mkan_customization.it_kpi.tickets import BASE as TICKET_BASE
 from mkan_customization.it_kpi.tickets import IS_OPEN, RAISED_IN, Tickets
 
 PENDING_DAYS = 3  # an open ticket older than this is "aged"
+IDLE_DAYS = 2  # an open ticket with no edit, assignment or comment for this long has "no action"
 MAX_PAGE_SIZE = 100
 
 # Every query returns the same five columns, so they can be joined.
@@ -29,6 +31,11 @@ NO_TICKET_TODO = """NOT EXISTS (SELECT 1 FROM `tabToDo` a WHERE a.reference_type
 	AND a.reference_name = x.name AND a.status != 'Cancelled')"""
 TICKET_WHO = """(SELECT GROUP_CONCAT(td.allocated_to) FROM `tabToDo` td
 	WHERE td.reference_type = 'Helpdesk Request' AND td.reference_name = x.name AND td.status != 'Cancelled')"""
+# The latest thing anyone did on a ticket: an edit, an assignment change or a comment.
+TICKET_LAST_ACTION = """GREATEST(h.modified,
+	IFNULL((SELECT MAX(a.modified) FROM `tabToDo` a WHERE a.reference_type = 'Helpdesk Request' AND a.reference_name = x.name), h.modified),
+	IFNULL((SELECT MAX(c.creation) FROM `tabComment` c WHERE c.reference_doctype = 'Helpdesk Request'
+		AND c.reference_name = x.name AND c.comment_type = 'Comment'), h.modified))"""
 TASK_WHO = """(SELECT GROUP_CONCAT(td.allocated_to) FROM `tabToDo` td
 	WHERE td.reference_type = 'Task' AND td.reference_name = x.name AND td.status != 'Cancelled')"""
 
@@ -36,6 +43,7 @@ TASK_WHO = """(SELECT GROUP_CONCAT(td.allocated_to) FROM `tabToDo` td
 KINDS = [
 	("unassigned_tickets", "pending", "Unassigned Tickets", "Open, nobody assigned", "red", "_unassigned_tickets"),
 	("aged_tickets", "pending", "Aged Tickets", f"Open for over {PENDING_DAYS} days", "amber", "_aged_tickets"),
+	("idle_tickets", "pending", f"No Action for {IDLE_DAYS}+ Days", "Open, no update, assignment or comment", "amber", "_idle_tickets"),
 	("overdue_tasks", "pending", "Overdue Tasks", "Open and past the end date", "red", "_overdue_tasks"),
 	("draft_sim_requests", "pending", "SIM Requests Waiting", "Draft, not yet approved", "amber", "_draft_sim_requests"),
 	("reopened_tickets", "accuracy", "Reopened Tickets", "Raised in the period, then reopened", "amber", "_reopened_tickets"),
@@ -59,7 +67,7 @@ class Attention:
 		self.tickets = Tickets(ctx)
 		self.tasks = Tasks(ctx)
 		self.picked = bool(ctx["filters"].get("it_user"))
-		self.params = {**self.tasks.params, **self.tickets.params, "days": PENDING_DAYS}
+		self.params = {**self.tasks.params, **self.tickets.params, "days": PENDING_DAYS, "idle_days": IDLE_DAYS}
 		# SIM requests, assets and SIMs have no assignee. For one person they mean the ones that person created.
 		if self.picked:
 			self.params["owner"] = ctx["filters"].it_user
@@ -174,6 +182,16 @@ class Attention:
 				{TICKET_WHO} AS who, x.raised_on AS since
 			FROM ({TICKET_BASE}) x
 			WHERE {IS_OPEN} AND x.raised_on < DATE_SUB(NOW(), INTERVAL %(days)s DAY)
+				AND {self.tickets.scope_sql()}
+		"""
+
+	def _idle_tickets(self):
+		return f"""
+			SELECT 'Helpdesk Request' AS doctype, x.name, x.service_type AS title,
+				{TICKET_WHO} AS who, {TICKET_LAST_ACTION} AS since
+			FROM ({TICKET_BASE}) x
+			INNER JOIN `tabHelpdesk Request` h ON h.name = x.name
+			WHERE {IS_OPEN} AND {TICKET_LAST_ACTION} < DATE_SUB(NOW(), INTERVAL %(idle_days)s DAY)
 				AND {self.tickets.scope_sql()}
 		"""
 

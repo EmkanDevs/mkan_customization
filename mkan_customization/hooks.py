@@ -311,6 +311,15 @@ doc_events = {
 }
 
 
+# Live updates for the IT Staff Performance page (it_kpi/live.py). Added to any handlers above, not in place of them.
+# Keep this list the same as it_kpi.live.DOCTYPES.
+for _doctype in ("Helpdesk Request", "Request New SIM", "SIM Management", "IT Asset Management", "Task", "ToDo"):
+    _events = doc_events.setdefault(_doctype, {})
+    for _event in ("on_change", "on_trash"):
+        _current = _events.get(_event) or []
+        _events[_event] = [*([_current] if isinstance(_current, str) else _current), "mkan_customization.it_kpi.live.notify"]
+
+
 # Scheduled Tasks
 # ---------------
 

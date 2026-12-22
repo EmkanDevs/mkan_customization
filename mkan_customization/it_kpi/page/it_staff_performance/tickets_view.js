@@ -46,6 +46,15 @@ class ItTicketsView {
 		if (scroll) this.details.$root[0].scrollIntoView({ behavior: "smooth", block: "start" });
 	}
 
+	// A live update keeps the person's place: same card picked, same page of the list, same search.
+	live() {
+		const token = (this.token = (this.token || 0) + 1);
+		this.call("get_tickets").then((data) => {
+			if (token === this.token) this.render(data);
+		});
+		this.details.load(this.details.offset);
+	}
+
 	load() {
 		const token = (this.token = (this.token || 0) + 1);
 		this.call("get_tickets").then((data) => {

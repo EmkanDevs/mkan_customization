@@ -1,4 +1,5 @@
-// Needs Attention tab: work that is waiting, and records that look wrong, as counts and one list.
+// Needs Attention tab: the moving ticker and recent changes on top (changes_view.js), then work that is waiting
+// and records that look wrong, as counts and one list.
 // Also holds the list columns used for any attention record.
 
 class ItAttention {
@@ -28,9 +29,18 @@ class ItAttentionView {
 		this.kind = "pending";
 		this.$root = $(`
 			<div>
+				<div class="it-ticker-slot"></div>
+				<div class="it-changes-slot"></div>
 				<div class="kpi-box"><div class="kpi-box-title">${__("Pending")}</div><div class="kpi-cards it-pending"></div></div>
 				<div class="kpi-box"><div class="kpi-box-title">${__("Accuracy and Data Quality")}</div><div class="kpi-cards it-accuracy"></div></div>
 			</div>`).appendTo(parent);
+		// The list is right below, so this ticker has no "See all". It follows the list's time window and type.
+		this.ticker = new ItTicker({ parent: this.$root.find(".it-ticker-slot"), call, follow_type: true });
+		this.changes = new ItChangesView({
+			parent: this.$root.find(".it-changes-slot"),
+			call,
+			on_window: () => this.ticker.load(),
+		});
 		this.details = new ItPagedTable({
 			parent: this.$root,
 			title: __("Records"),
@@ -50,6 +60,21 @@ class ItAttentionView {
 	}
 
 	load() {
+		this.ticker.load();
+		this.changes.load();
+		this.load_cards();
+		this.refresh_details();
+	}
+
+	// A live update keeps the person's place: same group, same page of the list, same search.
+	live() {
+		this.ticker.load();
+		this.changes.live();
+		this.load_cards();
+		this.details.load(this.details.offset);
+	}
+
+	load_cards() {
 		const token = (this.token = (this.token || 0) + 1);
 		this.call("get_attention").then((data) => {
 			if (token !== this.token) return;
@@ -57,7 +82,6 @@ class ItAttentionView {
 			this.$root.find(".it-accuracy").html(ItAttention.cards(data.accuracy));
 			this.mark_cards();
 		});
-		this.refresh_details();
 	}
 
 	set_kind(kind, scroll = false, keep_search = false) {

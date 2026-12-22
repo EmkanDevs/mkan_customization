@@ -5,10 +5,12 @@ try {
 // Parts are inlined by Frappe's include directive (no build step).
 {% include "mkan_customization/it_kpi/page/it_staff_performance/filters.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/widgets.js" %}
+{% include "mkan_customization/it_kpi/page/it_staff_performance/effects.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/dashboard_view.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/performance_view.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/inventory_view.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/side_panel.js" %}
+{% include "mkan_customization/it_kpi/page/it_staff_performance/changes_view.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/pending_view.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/tickets_view.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/tasks_view.js" %}
@@ -28,11 +30,18 @@ const IT_API = "mkan_customization.it_kpi.api.";
 const IT_TABS = [
 	["dashboard", "Dashboard"],
 	["performance", "Performance Report"],
-	["attention", "Needs Attention"],
+	["attention", "Needs Attention & Changes"],
 	["evaluations", "Evaluations"],
 ];
 // Record views inside the Dashboard. A click elsewhere on one of these opens the Dashboard.
 const IT_DASHBOARD_DETAILS = ["tickets", "assets", "sims", "tasks"];
+// Live updates (see setup_live). The server event name, and how long to gather changes before one reload.
+const IT_LIVE_EVENT = "it_kpi_changed";
+const IT_LIVE_WAIT_MS = 2000;
+// While a live reload is drawing, the page does not dim or count cards up from zero.
+const IT_LIVE_QUIET_MS = 4000;
+// How long a changed card stays marked. The "what changed" banner stays until someone closes it.
+const IT_LIVE_MARK_MS = 4000;
 
 frappe.pages["it-staff-performance"].on_page_load = function (wrapper) {
 	frappe.xcall(IT_API + "get_page_context").then((context) => new ItPage(wrapper, context));
@@ -51,6 +60,7 @@ class ItPage {
 			single_column: true,
 		});
 		this.build_layout();
+		this.effects = new ItEffects(this.$body);
 		this.filters = new ItFilters({
 			parent: this.$body.find(".kpi-filters-slot"),
 			on_change: () => this.refresh(),
@@ -60,6 +70,118 @@ class ItPage {
 		this.build_view_menu();
 		this.page.set_primary_action(__("Export All to Excel"), () => this.export_excel(), "es-line-download");
 		this.apply_view().then(() => this.refresh());
+		this.setup_live();
+	}
+
+	// The server publishes IT_LIVE_EVENT through the websocket when a ticket, task, SIM or asset changes
+	// (it_kpi/live.py). The event has no data: the page loads its numbers again through the API, so each person
+	// still sees only what their role allows. Changes that arrive while the page is hidden reload it when it shows.
+	setup_live() {
+		frappe.realtime.on(IT_LIVE_EVENT, () => this.on_live_change());
+		const socket = frappe.realtime.socket;
+		if (socket) {
+			// Events sent while the connection was down are lost, so reload once it is back.
+			socket.on("disconnect", () => {
+				this.missed = true;
+				this.show_live_state();
+			});
+			socket.on("connect", () => {
+				this.show_live_state();
+				if (this.missed) this.on_live_change();
+				this.missed = false;
+			});
+		}
+		document.addEventListener("visibilitychange", () => {
+			if (!document.hidden && this.stale) this.on_live_change();
+		});
+		frappe.pages["it-staff-performance"].on_page_show = () => {
+			if (this.stale) this.on_live_change();
+		};
+		this.show_live_state();
+	}
+
+	on_live_change() {
+		if (document.hidden || frappe.get_route_str() !== "it-staff-performance") {
+			this.stale = true;
+			return;
+		}
+		this.stale = false;
+		// Gather a burst of changes into one reload.
+		if (this.live_timer) return;
+		this.live_timer = setTimeout(() => {
+			this.live_timer = null;
+			this.reload_live();
+		}, IT_LIVE_WAIT_MS);
+	}
+
+	// Reload the open tab in place. The other tabs load fresh when opened.
+	reload_live() {
+		if (!this.filters.is_valid()) return;
+		this.quiet_until = performance.now() + IT_LIVE_QUIET_MS;
+		this.live_before = this.read_cards();
+		this.loaded = { [this.tab]: true };
+		const view = this.views[this.tab];
+		view.live ? view.live() : view.load();
+		this.load_nudge();
+		this.updated_at = frappe.datetime.now_time();
+		this.show_live_state();
+	}
+
+	show_live_state() {
+		const socket = frappe.realtime.socket;
+		if (!socket || !socket.connected) return this.page.set_indicator(__("Offline"), "gray");
+		this.page.set_indicator(this.updated_at ? __("Live, updated {0}", [this.updated_at]) : __("Live"), "green");
+	}
+
+	quiet() {
+		return performance.now() < (this.quiet_until || 0);
+	}
+
+	// The cards in the open tab, as {key: value}. A title can repeat in a tab, so the key counts repeats.
+	read_cards() {
+		const cards = {};
+		const seen = {};
+		this.$body.find(`.kpi-tab-${this.tab} .kpi-stat:visible`).each((_, el) => {
+			const title = $(el).find(".kpi-stat-title").text().trim();
+			seen[title] = (seen[title] || 0) + 1;
+			// While a number counts up its text is part way, so take the final value the card was drawn with.
+			const $value = $(el).find(".kpi-stat-value");
+			cards[`${title}#${seen[title]}`] = { el, title, value: $value.attr("data-final") || $value.text().trim() };
+		});
+		return cards;
+	}
+
+	// Called when a live reload has drawn. Compares the cards with the copy taken before it and says what moved.
+	show_live_changes() {
+		const before = this.live_before;
+		this.live_before = null;
+		const after = this.read_cards();
+		const changed = Object.keys(after).filter((key) => before[key] && before[key].value !== after[key].value);
+		// The card glows, and its number flips over to the new value.
+		changed.forEach((key) => {
+			$(after[key].el).addClass("it-live-changed it-live-flip");
+			setTimeout(() => $(after[key].el).removeClass("it-live-changed it-live-flip"), IT_LIVE_MARK_MS);
+		});
+		// The same card can show in two sections of a tab. Both are marked, but the banner names the change once.
+		const parts = [...new Set(changed.map((key) =>
+			`${ItUi.esc(after[key].title)} <b>${ItUi.esc(before[key].value)} &rarr; ${ItUi.esc(after[key].value)}</b>`))];
+		// Rows the Recent Changes list just marked as new (changes_view.js), as "New ticket TICK-0001".
+		this.$body.find(`.kpi-tab-${this.tab} tr.it-live-new`).each((_, tr) => {
+			parts.push(`${ItUi.esc($(tr).find(".kpi-pill").text().trim())} <b>${ItUi.esc($(tr).find(".it-doc").text().trim())}</b>`);
+		});
+		const text = parts.length
+			? __("Updated {0}: {1}", [this.updated_at, parts.join(", ")])
+			: __("Updated {0}. A record changed, the numbers shown are the same.", [this.updated_at]);
+		// A newer update replaces the text. The full history is in Recent Changes.
+		this.$live_banner.html(`<span>${text}</span><a class="it-live-x" title="${__("Close")}">&times;</a>`).stop(true, true).fadeIn(150);
+		ItPage.replay(this.$live_banner, "it-pop"); // drops in with a small bounce
+	}
+
+	// Starts a CSS animation again, even when the class is already there.
+	static replay($el, cls) {
+		$el.removeClass(cls);
+		if ($el[0]) void $el[0].offsetWidth;
+		$el.addClass(cls);
 	}
 
 	// The banner is for a person looking at their own records. It ignores the filters, so it does not flicker with them.
@@ -72,10 +194,15 @@ class ItPage {
 	busy(change) {
 		this.inflight = Math.max(0, (this.inflight || 0) + change);
 		clearTimeout(this.busy_timer);
-		if (this.inflight) {
+		if (this.inflight && !this.quiet()) {
 			this.busy_timer = setTimeout(() => this.$body.addClass("it-busy"), 150);
 		} else {
 			this.$body.removeClass("it-busy");
+		}
+		// A live reload is done when no call is open for a moment. The wait also lets the last reply draw.
+		clearTimeout(this.live_done_timer);
+		if (!this.inflight && this.live_before) {
+			this.live_done_timer = setTimeout(() => !this.inflight && this.live_before && this.show_live_changes(), 300);
 		}
 	}
 
@@ -133,7 +260,8 @@ class ItPage {
 		if (!this.filters.is_valid()) return frappe.msgprint(__("Select a valid date range first."));
 		this.listen_for_export();
 		frappe
-			.call({ method: `${IT_API}export_excel`, args: { filters: JSON.stringify(this.values()) } })
+			// The Recent Changes sheet uses the list's own time window and record type.
+			.call({ method: `${IT_API}export_excel`, args: { filters: JSON.stringify({ ...this.values(), change_hours: it_change_window(), change_doctype: it_change_doctype() }) } })
 			.then((r) => {
 				const queued = r.message && r.message.queued;
 				frappe.show_alert({
@@ -209,6 +337,7 @@ class ItPage {
 		const panes = IT_TABS.map(([key], i) => `<div class="kpi-tab-${key}" ${i ? 'style="display:none"' : ""}></div>`).join("");
 		this.$body = $(`
 			<div class="kpi-page">
+				<div class="it-live-banner" style="display:none"></div>
 				<div class="it-nudge-slot"></div>
 				<div class="it-sentinel"></div>
 				<div class="it-sticky">
@@ -222,8 +351,9 @@ class ItPage {
 			parent: this.$body.find(".it-nudge-slot"),
 			on_show: () => this.open_drill({ tab: "attention", kind: "pending" }),
 		});
+		this.$live_banner = this.$body.find(".it-live-banner");
+		this.$live_banner.on("click", ".it-live-x", () => this.$live_banner.stop(true, true).hide());
 		this.setup_sticky();
-		this.setup_count_up();
 		// A tooltip needs a mouse, so a tap on a "?" shows its text as an alert.
 		this.$body.on("click", ".it-hint", (e) => frappe.show_alert({ message: $(e.currentTarget).attr("title"), indicator: "blue" }, 8));
 		this.$body.on("click", ".it-empty-reset", () => this.filters.reset());
@@ -277,17 +407,10 @@ class ItPage {
 		window.addEventListener("resize", schedule);
 	}
 
-	// Any card added to the page counts up from zero.
-	setup_count_up() {
-		const cards = (node) => (node.nodeType !== 1 ? [] : node.matches(".kpi-stat") ? [node] : [...node.querySelectorAll(".kpi-stat")]);
-		new MutationObserver((mutations) =>
-			mutations.forEach((m) => m.addedNodes.forEach((node) => cards(node).forEach((card) => ItUi.count_up(card))))
-		).observe(this.$body[0], { childList: true, subtree: true });
-	}
-
 	show_tab(key, load = true) {
 		this.$body.find(".kpi-tab").removeClass("active").filter(`[data-tab=${key}]`).addClass("active");
 		IT_TABS.forEach(([k]) => this.$body.find(`.kpi-tab-${k}`).toggle(k === key));
+		ItPage.replay(this.$body.find(`.kpi-tab-${key}`), "it-tab-in"); // the tab slides in
 		this.tab = key;
 		if (load) this.load_tab();
 	}

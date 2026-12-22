@@ -1351,13 +1351,13 @@
   "doctype_or_field": "DocType",
   "field_name": null,
   "is_system_generated": 0,
-  "modified": "2025-01-09 14:57:27.121758",
+  "modified": "2026-12-19 07:34:57.906534",
   "module": "Mkan Customization",
   "name": "IT Asset Management-main-track_changes",
   "property": "track_changes",
   "property_type": "Check",
   "row_name": null,
-  "value": "0"
+  "value": "1"
  },
  {
   "default_value": null,
@@ -1886,5 +1886,53 @@
   "property_type": "Small Text",
   "row_name": null,
   "value": "Item"
+ },
+ {
+  "default_value": null,
+  "doc_type": "Helpdesk Request",
+  "docstatus": 0,
+  "doctype": "Property Setter",
+  "doctype_or_field": "DocType",
+  "field_name": null,
+  "is_system_generated": 0,
+  "modified": "2026-12-19 07:34:57.558194",
+  "module": "Mkan Customization",
+  "name": "Helpdesk Request-main-track_changes",
+  "property": "track_changes",
+  "property_type": "Check",
+  "row_name": null,
+  "value": "1"
+ },
+ {
+  "default_value": null,
+  "doc_type": "SIM Management",
+  "docstatus": 0,
+  "doctype": "Property Setter",
+  "doctype_or_field": "DocType",
+  "field_name": null,
+  "is_system_generated": 0,
+  "modified": "2026-12-19 07:34:57.885001",
+  "module": "Mkan Customization",
+  "name": "SIM Management-main-track_changes",
+  "property": "track_changes",
+  "property_type": "Check",
+  "row_name": null,
+  "value": "1"
+ },
+ {
+  "default_value": null,
+  "doc_type": "Task",
+  "docstatus": 0,
+  "doctype": "Property Setter",
+  "doctype_or_field": "DocType",
+  "field_name": null,
+  "is_system_generated": 0,
+  "modified": "2026-12-19 07:34:57.937105",
+  "module": "Mkan Customization",
+  "name": "Task-main-track_changes",
+  "property": "track_changes",
+  "property_type": "Check",
+  "row_name": null,
+  "value": "1"
  }
 ]

@@ -133,26 +133,6 @@ class ItUi {
 		});
 	}
 
-	// Cards count up from zero. Decimals and thousands separators are kept. Skipped for people who ask for less motion.
-	static count_up(card) {
-		const el = card.querySelector(".kpi-stat-value");
-		if (!el || el.dataset.counted) return;
-		el.dataset.counted = "1";
-		const text = el.textContent.trim();
-		const target = parseFloat(text.replace(/,/g, ""));
-		if (!isFinite(target) || target === 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-		const decimals = (text.split(".")[1] || "").length;
-		const started = performance.now();
-		const step = (now) => {
-			const t = Math.min(1, (now - started) / 650);
-			const eased = 1 - Math.pow(1 - t, 3);
-			el.textContent = (target * eased).toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-			if (t < 1) requestAnimationFrame(step);
-			else el.textContent = text;
-		};
-		requestAnimationFrame(step);
-	}
-
 	static table(head, body) {
 		if (!body.length) return ItUi.empty();
 		const th = head.map(([label, num, hint]) => `<th class="${num ? "num" : ""}">${__(label)}${ItUi.hint(hint)}</th>`).join("");
@@ -185,9 +165,13 @@ class ItUi {
 // A table that loads one page at a time from the server.
 class ItPagedTable {
 	// `searchable` adds a search box to the title row. The words typed go to `fetch` as the third argument.
-	constructor({ parent, title, columns, fetch, searchable = false }) {
+	// `on_render` is called after each draw of the rows. `empty` returns the html for a list with no rows and no
+	// search, when the default "No data for these filters" would not fit.
+	constructor({ parent, title, columns, fetch, searchable = false, on_render, empty }) {
 		this.columns = columns; // [{label, num, cell: (row) => html}]
 		this.fetch = fetch; // (offset, limit, search) -> Promise<{total, rows}>
+		this.on_render = on_render;
+		this.empty = empty;
 		this.size = 10;
 		this.offset = 0;
 		this.query = "";
@@ -244,11 +228,14 @@ class ItPagedTable {
 		this.$root.find(".it-actions").html(html);
 	}
 
+	// Resolves with the data once drawn, or with nothing when a newer load replaced this one.
 	load(offset = 0) {
 		this.offset = Math.max(0, offset);
 		const token = (this.token = (this.token || 0) + 1);
-		this.fetch(this.offset, this.size, this.query).then((data) => {
-			if (token === this.token) this.render(data);
+		return this.fetch(this.offset, this.size, this.query).then((data) => {
+			if (token !== this.token) return null;
+			this.render(data);
+			return data;
 		});
 	}
 
@@ -261,8 +248,9 @@ class ItPagedTable {
 		this.$root.find(".it-body").html(nothing
 			? ItUi.empty("No records match your search", "Check the spelling, or try fewer words.",
 				`<a class="it-search-reset">${__("Clear search")}</a>`)
-			: ItUi.table(head, body));
+			: !body.length && this.empty ? this.empty() : ItUi.table(head, body));
 		this.render_pager(data.total);
+		if (this.on_render) this.on_render();
 	}
 
 	render_pager(total) {
