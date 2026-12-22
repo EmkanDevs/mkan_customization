@@ -163,6 +163,14 @@ override_doctype_class = {
 # Hook on document methods and events
 
 doc_events = {
+    "Supplier": {
+        "before_rename": "mkan_customization.mkan_customization.doc_events.party_merge.before_rename",
+        "after_rename": "mkan_customization.mkan_customization.doc_events.party_merge.after_rename",
+    },
+    "Customer": {
+        "before_rename": "mkan_customization.mkan_customization.doc_events.party_merge.before_rename",
+        "after_rename": "mkan_customization.mkan_customization.doc_events.party_merge.after_rename",
+    },
     "Purchase Order":{
         "validate":"mkan_customization.mkan_customization.doc_events.purchase_order.after_insert"
     },
