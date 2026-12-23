@@ -3,6 +3,9 @@ from frappe import _
 
 from erpnext.accounts.report.general_ledger.general_ledger import execute as standard_gl_execute
 
+# Below MariaDB's in_predicate_conversion_threshold (1000), so each IN list stays a plain list.
+LOOKUP_CHUNK_SIZE = 500
+
 
 def execute(filters=None):
     if not filters:
@@ -104,12 +107,32 @@ def add_voucher_details(data):
             row["reference_date"] = journal_details[voucher_no].cheque_date
 
 
+# Old logic, kept for reference. With a very long name list (about 37,000 Journal Entries on
+# live), frappe.get_all spent most of the run (about 136 of 152 s, measured with Recorder)
+# preparing the query before it ran. The query itself took 0.4 s.
+# def get_voucher_map(doctype, names, fields):
+#     if not names:
+#         return {}
+#     return {
+#         voucher.name: voucher
+#         for voucher in frappe.get_all(
+#             doctype, filters={"name": ("in", list(names))}, fields=["name", *fields]
+#         )
+#     }
+
+
 def get_voucher_map(doctype, names, fields):
+    # New logic: frappe.db.sql in chunks of names, so the long IN list skips get_all's query handling.
     if not names:
         return {}
-    return {
-        voucher.name: voucher
-        for voucher in frappe.get_all(
-            doctype, filters={"name": ("in", list(names))}, fields=["name", *fields]
-        )
-    }
+
+    names = list(names)
+    columns = ", ".join(f"`{field}`" for field in ["name", *fields])
+    query = f"select {columns} from `tab{doctype}` where name in %(names)s"
+
+    voucher_map = {}
+    for start in range(0, len(names), LOOKUP_CHUNK_SIZE):
+        chunk = tuple(names[start : start + LOOKUP_CHUNK_SIZE])
+        for voucher in frappe.db.sql(query, {"names": chunk}, as_dict=True):
+            voucher_map[voucher.name] = voucher
+    return voucher_map
