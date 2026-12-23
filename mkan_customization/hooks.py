@@ -62,6 +62,7 @@ doctype_js = {
             "Item":"public/js/item.js",
             "Asset Movement":"public/js/asset_movement.js",
             "Timesheet" : "public/js/timesheet.js",
+            "Asset Repair":"public/js/asset_repair.js",
 }
 
 
@@ -285,6 +286,19 @@ doc_events = {
     
     "Stock Entry": {
         "validate": "mkan_customization.mkan_customization.doc_events.stock_entry.validate",
+        # Automatic Asset Repair from a Material Issue row that has an Asset.
+        "on_submit": "mkan_customization.mkan_customization.asset_repair.material_issue.on_submit",
+        "before_cancel": "mkan_customization.mkan_customization.asset_repair.material_issue.before_cancel",
+        "on_cancel": "mkan_customization.mkan_customization.asset_repair.material_issue.on_cancel",
+    },
+    "Asset Repair": {
+        "validate": "mkan_customization.mkan_customization.asset_repair.repair.validate",
+        "after_insert": "mkan_customization.mkan_customization.asset_repair.repair.after_insert",
+        "on_trash": "mkan_customization.mkan_customization.asset_repair.repair.on_trash",
+        "on_update": "mkan_customization.mkan_customization.asset_repair.repair.keep_asset_out_of_order",
+        "on_submit": "mkan_customization.mkan_customization.asset_repair.repair.keep_asset_out_of_order",
+        "on_cancel": "mkan_customization.mkan_customization.asset_repair.repair.keep_asset_out_of_order",
+        "after_delete": "mkan_customization.mkan_customization.asset_repair.repair.keep_asset_out_of_order",
     },
 
 }
@@ -335,6 +349,8 @@ override_whitelisted_methods = {
     "erpnext.stock.doctype.stock_entry.stock_entry.make_stock_in_entry":"mkan_customization.mkan_customization.override.stock_entry.make_stock_in_entry",
     "erpnext.accounts.doctype.journal_entry.journal_entry.get_account_details_and_party_type": "mkan_customization.mkan_customization.override.journal_entry.get_account_details_and_party_type",
     "erpnext.assets.doctype.asset.asset.make_asset_movement": "mkan_customization.mkan_customization.override.asset.make_asset_movement",
+    # Asset Repair: a linked Purchase Invoice adds its Net Total to the Repair Cost.
+    "erpnext.assets.doctype.asset_repair.asset_repair.get_repair_cost_for_purchase_invoice": "mkan_customization.mkan_customization.asset_repair.repair.get_repair_cost_for_purchase_invoice",
 }
 #
 # each overriding function accepts a `data` argument;

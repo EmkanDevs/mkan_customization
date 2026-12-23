@@ -39,6 +39,7 @@ def make_stock_entry(source_name, target_doc=None):
 		target.qty = qty
 		target.transfer_qty = qty * obj.conversion_factor
 		target.conversion_factor = obj.conversion_factor
+		target.project = obj.project or source_parent.get("custom_project")
 
 		if (
 			source_parent.material_request_type == "Material Transfer"
@@ -58,6 +59,10 @@ def make_stock_entry(source_name, target_doc=None):
 		target.purpose = source.material_request_type
 		target.from_warehouse = source.set_from_warehouse
 		target.to_warehouse = source.set_warehouse
+		row_projects = {row.project for row in target.items if row.project}
+		target.project = source.get("custom_project") or (
+			row_projects.pop() if len(row_projects) == 1 else None
+		)
 
 		if source.job_card:
 			target.purpose = "Material Transfer for Manufacture"
