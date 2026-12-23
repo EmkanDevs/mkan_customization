@@ -4,9 +4,8 @@ from frappe import _
 from frappe.utils import cint, get_first_day, get_last_day, nowdate
 
 from mkan_customization.it_kpi import scope
-from mkan_customization.it_kpi.scope import MANAGER_ROLE
 
-DOCTYPE = "IT Staff Evaluation"
+DOCTYPE = scope.EVALUATION
 RATINGS = ("1", "2", "3", "4", "5")
 
 
@@ -17,11 +16,14 @@ def list_evaluations(filters=None, ctx=None, extra_fields=()):
 	conds = {"docstatus": ["in", [0, 1]], "from_date": ["<=", f.to_date], "to_date": [">=", f.from_date]}
 	if f.get("it_user"):
 		conds["it_user"] = f.it_user
-	if ctx["staff_only"]:  # a staff user sees only their own submitted evaluations
+	own_only = not ctx["all_scores"]
+	if own_only:  # without read permission a person sees only their own submitted evaluations
+		if f.get("it_user") not in (None, frappe.session.user):
+			return []
 		conds.update(docstatus=1, it_user=frappe.session.user)
-	return frappe.get_list(  # staff have no doctype access; staff_only above limits the rows
+	return frappe.get_list(  # own_only limits the rows to the caller, who may have no doctype access
 		DOCTYPE,
-		ignore_permissions=bool(ctx["staff_only"]),
+		ignore_permissions=own_only,
 		filters=conds,
 		fields=["name", "it_user", "it_user_name", "from_date", "to_date", "docstatus", "overall_score", *extra_fields],
 		order_by="from_date desc, creation desc",
@@ -129,10 +131,9 @@ def _apply(doc, data):
 
 
 def _check_readable(doc):
-	"""Managers use doctype permissions. A staff user may read only their own submitted evaluation."""
-	if {MANAGER_ROLE, "System Manager"} & set(frappe.get_roles()):
-		doc.check_permission("read")
-	elif not (doc.docstatus == 1 and doc.it_user == frappe.session.user):
+	"""Read permission on the evaluation, or the person's own evaluation once it is submitted."""
+	own = doc.docstatus == 1 and doc.it_user == frappe.session.user
+	if not (own or doc.has_permission("read")):
 		frappe.throw(_("Not permitted."), frappe.PermissionError)
 
 
@@ -143,5 +144,5 @@ def _check_complete(doc):
 
 
 def require_evaluator():
-	if not {MANAGER_ROLE, "System Manager"} & set(frappe.get_roles()):
+	if not scope.is_evaluator():
 		frappe.throw(_("Only IT managers can evaluate."), frappe.PermissionError)

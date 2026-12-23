@@ -14,6 +14,7 @@ try {
 {% include "mkan_customization/it_kpi/page/it_staff_performance/pending_view.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/tickets_view.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/tasks_view.js" %}
+{% include "mkan_customization/it_kpi/page/it_staff_performance/projects_view.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/todo_view.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/score_history.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/evaluations_view.js" %}
@@ -26,11 +27,13 @@ frappe.dom.set_style(`{% include "mkan_customization/warehouse_kpi/page/warehous
 frappe.dom.set_style(`{% include "mkan_customization/it_kpi/page/it_staff_performance/styles.css" %}`, "it-kpi-extra");
 
 const IT_API = "mkan_customization.it_kpi.api.";
-// Four tabs, like the warehouse page. Tickets, assets, SIMs and tasks live inside the Dashboard.
+// Tickets, assets, SIMs and tasks live inside the Dashboard. Projects & Tasks is also a tab of its own, so it can stay
+// open on a second screen. The open tab is in the address as ?tab=, so a screen comes back to it after a refresh.
 const IT_TABS = [
 	["dashboard", "Dashboard"],
 	["performance", "Performance Report"],
 	["attention", "Needs Attention & Changes"],
+	["projects", "Projects & Tasks"],
 	["evaluations", "Evaluations"],
 ];
 // Record views inside the Dashboard. A click elsewhere on one of these opens the Dashboard.
@@ -50,7 +53,7 @@ frappe.pages["it-staff-performance"].on_page_load = function (wrapper) {
 class ItPage {
 	constructor(wrapper, context) {
 		this.context = context;
-		this.tab = "dashboard";
+		this.tab = ItPage.tab_in_address();
 		this.loaded = {};
 		this.pending = null; // a click on the Dashboard waiting for its tab to load
 		this.view_as = this.initial_view();
@@ -69,6 +72,7 @@ class ItPage {
 		this.build_views();
 		this.build_view_menu();
 		this.page.set_primary_action(__("Export All to Excel"), () => this.export_excel(), "es-line-download");
+		this.show_tab(this.tab, false);
 		this.apply_view().then(() => this.refresh());
 		this.setup_live();
 	}
@@ -210,18 +214,16 @@ class ItPage {
 		return { ...this.filters.get_values(), view_as: this.view_as };
 	}
 
-	// Only managers can switch. The server narrows to the user's own records for "IT User".
+	// Everyone who can open the page can switch. The server narrows to the user's own records for "IT User".
 	initial_view() {
-		if (this.context.is_staff_only) return "IT User";
+		let saved = null;
 		try {
-			return localStorage.getItem("it_kpi_view_as") === "IT User" ? "IT User" : "IT Manager";
-		} catch (e) {
-			return "IT Manager";
-		}
+			saved = localStorage.getItem("it_kpi_view_as");
+		} catch (e) {}
+		return ["IT Manager", "IT User"].includes(saved) ? saved : this.context.default_view;
 	}
 
 	build_view_menu() {
-		if (this.context.is_staff_only) return;
 		const group = __("View as {0}", [__(this.view_as)]);
 		this.page.clear_inner_toolbar();
 		["IT Manager", "IT User"].forEach((mode) => {
@@ -242,7 +244,7 @@ class ItPage {
 	apply_view() {
 		const own = this.view_as === "IT User";
 		this.views.evaluations.set_can_evaluate(this.context.can_evaluate && !own);
-		return this.filters.set_user_locked(own || this.context.is_staff_only).then(() => this.load_nudge());
+		return this.filters.set_user_locked(own).then(() => this.load_nudge());
 	}
 
 	// Open the records behind a number: pick the user, switch tab, then load it with the choice.
@@ -259,9 +261,10 @@ class ItPage {
 	export_excel() {
 		if (!this.filters.is_valid()) return frappe.msgprint(__("Select a valid date range first."));
 		this.listen_for_export();
+		const feed = this.tab === "projects" ? IT_PROJECT_FEED : IT_MAIN_FEED;
 		frappe
-			// The Recent Changes sheet uses the list's own time window and record type.
-			.call({ method: `${IT_API}export_excel`, args: { filters: JSON.stringify({ ...this.values(), change_hours: it_change_window(), change_doctype: it_change_doctype() }) } })
+			// The Recent Changes sheet uses the time window and record type of the list on the open tab.
+			.call({ method: `${IT_API}export_excel`, args: { filters: JSON.stringify({ ...this.values(), change_hours: it_change_window(feed), change_doctype: it_change_doctype(feed) }) } })
 			.then((r) => {
 				const queued = r.message && r.message.queued;
 				frappe.show_alert({
@@ -314,6 +317,7 @@ class ItPage {
 				on_drill: (drill) => this.open_drill(drill),
 			}),
 			attention: new ItAttentionView({ parent: pane("attention"), call }),
+			projects: new ItProjectsView({ parent: pane("projects"), call }),
 			evaluations: new ItEvaluations({
 				parent: pane("evaluations"),
 				call,
@@ -412,7 +416,21 @@ class ItPage {
 		IT_TABS.forEach(([k]) => this.$body.find(`.kpi-tab-${k}`).toggle(k === key));
 		ItPage.replay(this.$body.find(`.kpi-tab-${key}`), "it-tab-in"); // the tab slides in
 		this.tab = key;
+		ItPage.keep_tab_in_address(key);
 		if (load) this.load_tab();
+	}
+
+	static tab_in_address() {
+		const key = new URLSearchParams(window.location.search).get("tab");
+		return IT_TABS.some(([k]) => k === key) ? key : IT_TABS[0][0];
+	}
+
+	// Changes the address only, so Frappe does not load the page again.
+	static keep_tab_in_address(key) {
+		const url = new URL(window.location.href);
+		if (key === IT_TABS[0][0]) url.searchParams.delete("tab");
+		else url.searchParams.set("tab", key);
+		if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
 	}
 
 	// A tab loads when first opened, and again after any filter change.

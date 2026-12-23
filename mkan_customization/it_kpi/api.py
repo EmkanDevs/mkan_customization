@@ -1,6 +1,5 @@
 """Whitelisted methods for the IT Staff Performance page."""
 import frappe
-from frappe import _
 from frappe.utils import cint
 
 from mkan_customization import kpi_export
@@ -11,19 +10,16 @@ from mkan_customization.it_kpi.evaluation_summary import EvaluationSummary
 from mkan_customization.it_kpi.inventory import Assets, Sims
 from mkan_customization.it_kpi.overview import Overview, team_average
 from mkan_customization.it_kpi.tickets import Tickets
-from mkan_customization.it_kpi.scope import MANAGER_ROLE, STAFF_ROLE
 from mkan_customization.it_kpi.tasks import Tasks
 
-ALLOWED_ROLES = (STAFF_ROLE, MANAGER_ROLE, "System Manager")
 MAX_PAGE_SIZE = 100
 
 
 @frappe.whitelist()
 def get_page_context():
-	"""Role flags for the UI."""
+	"""What the UI shows this person. Everyone who may open the page can switch the view."""
 	_check_access()
-	is_manager = scope.resolve()["is_manager"]
-	return {"is_staff_only": not is_manager, "can_evaluate": is_manager}
+	return {"default_view": scope.default_view(), "can_evaluate": scope.is_evaluator()}
 
 
 @frappe.whitelist()
@@ -172,7 +168,7 @@ def get_attention_rows(filters=None, kind="pending", limit=10, offset=0, search=
 @frappe.whitelist()
 def get_recent_changes(filters=None, hours=72, limit=10, offset=0, search=None, doctype=None):
 	"""Records created or updated in the last `hours`, newest first. The window replaces the period filter.
-	`doctype` shows one record type only, such as "Task". Changes ignores an unknown one."""
+	`doctype` shows some record types only, such as "Task" or "Project,Task". Changes ignores an unknown one."""
 	return Changes(_resolve(filters), hours).rows(_limit(limit), _offset(offset), search, doctype)
 
 
@@ -208,8 +204,7 @@ def _resolve(filters):
 
 
 def _check_access():
-	if not set(frappe.get_roles()) & set(ALLOWED_ROLES):
-		frappe.throw(_("You are not permitted to view this page."), frappe.PermissionError)
+	scope.check_page_access()
 
 
 def _status(value):

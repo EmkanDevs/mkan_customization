@@ -11,6 +11,7 @@ and nothing is sent when the transaction rolls back.
 import frappe
 
 from mkan_customization.it_kpi.scope import it_departments, it_team
+from mkan_customization.it_kpi.tasks import BASE as TASK_BASE
 
 EVENT = "it_kpi_changed"
 
@@ -18,7 +19,7 @@ EVENT = "it_kpi_changed"
 ALWAYS = ("Helpdesk Request", "Request New SIM", "SIM Management", "IT Asset Management")
 # The page reads assignments on tickets and tasks only.
 TODO_REFERENCES = ("Helpdesk Request", "Task")
-DOCTYPES = (*ALWAYS, "Task", "ToDo")
+DOCTYPES = (*ALWAYS, "Task", "Project", "ToDo")
 
 
 def notify(doc, method=None):
@@ -37,8 +38,22 @@ def _counts(doc):
 		if doc.reference_type == "Helpdesk Request":
 			return True
 		return doc.reference_type == "Task" and doc.allocated_to in it_team()
+	if doc.doctype == "Project":
+		return _is_it_project(doc)
 	# Task: the page shows tasks of an IT department, and tasks assigned to the IT team (tasks.BASE).
 	# Other teams' tasks do not change it.
 	if doc.get("department") and doc.department in it_departments():
 		return True
 	return bool(set(frappe.parse_json(doc.get("_assign") or "[]")) & set(it_team()))
+
+
+def _is_it_project(doc):
+	"""An IT department's project, or one that holds an IT task. Same rule as tasks.Tasks.project_source."""
+	if doc.department and doc.department in it_departments():
+		return True
+	return bool(
+		frappe.db.sql(
+			f"SELECT 1 FROM ({TASK_BASE}) x WHERE x.project = %(project)s LIMIT 1",
+			{"project": doc.name, "departments": it_departments(), "team": tuple(it_team()) or ("",)},
+		)
+	)

@@ -6,14 +6,14 @@ SQL fragments are fixed strings. User input only travels as query parameters.
 """
 import frappe
 
-from mkan_customization.it_kpi.scope import full_names, users_in_scope
+from mkan_customization.it_kpi.scope import full_names, score_users
 
 IN_RANGE = "e.docstatus = 1 AND e.from_date <= %(to_date)s AND e.to_date >= %(from_date)s"
 
 
 class EvaluationSummary:
 	def __init__(self, ctx):
-		self.users = users_in_scope(ctx)
+		self.users = score_users(ctx)
 		self.params = {
 			"from_date": ctx["filters"].from_date,
 			"to_date": ctx["filters"].to_date,

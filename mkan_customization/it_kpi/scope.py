@@ -11,9 +11,13 @@ from frappe.utils.caching import request_cache
 
 from mkan_customization.it_kpi import company
 
-# Existing Support roles gate access to the page. Change them here only.
+# Who may open the page is set in Frappe, not here: the roles of this Page, plus any added in
+# "Role Permission for Page and Report". See `check_page_access`.
+PAGE = "it-staff-performance"
+# The staff role says who the page reports on. The manager role says who may write evaluations.
 STAFF_ROLE = "IT Support User"
 MANAGER_ROLE = "IT Support Manager"
+EVALUATION = "IT Staff Evaluation"
 # The IT team is the staff role holders plus the Employee department (see `it_team`).
 IT_DEPARTMENT_LABELS = ("Information Technology", "IT")
 MAX_RANGE_DAYS = 366
@@ -71,21 +75,35 @@ def get_it_users_query(doctype, txt, searchfield, start, page_len, filters, as_d
 	)
 
 
+def check_page_access():
+	"""Stop a caller who may not open the page. Same rule as the Page itself, so giving a role the page is enough."""
+	if not frappe.get_cached_doc("Page", PAGE).is_permitted():
+		frappe.throw(_("You are not permitted to view this page."), frappe.PermissionError)
+
+
+def is_evaluator():
+	return bool({MANAGER_ROLE, "System Manager"} & set(frappe.get_roles()))
+
+
+def default_view():
+	"""The view the page opens with. IT staff start on their own records, everyone else on the whole team."""
+	return "IT User" if STAFF_ROLE in frappe.get_roles() and not is_evaluator() else "IT Manager"
+
+
 def resolve(filters=None):
-	"""Return the validated filters and the IT users the caller may see."""
+	"""Return the validated filters and the IT users the caller may see.
+
+	Everyone who may open the page may see the whole team. "View as IT User" narrows to the caller's own records.
+	Evaluation scores are the exception, see `score_users`.
+	"""
 	filters = _parse(filters)
 	_set_date_range(filters)
 	for field in ("project", "location"):
 		filters[field] = str(filters.get(field) or "").strip() or None
 	company.normalise(filters)
 
-	roles = frappe.get_roles()
-	is_manager = MANAGER_ROLE in roles or "System Manager" in roles
-	# "View as IT User" only narrows to own records, so any role may ask for it.
 	own_view = filters.get("view_as") == "IT User"
-	staff_only = (STAFF_ROLE in roles and not is_manager) or own_view
-
-	if staff_only:
+	if own_view:
 		allowed_users = [frappe.session.user]
 		filters.it_user = frappe.session.user
 	else:
@@ -96,9 +114,9 @@ def resolve(filters=None):
 
 	return {
 		"filters": filters,
-		"is_manager": is_manager,
-		"staff_only": staff_only,
+		"own_view": own_view,
 		"allowed_users": allowed_users,
+		"all_scores": not own_view and bool(frappe.has_permission(EVALUATION, "read")),
 	}
 
 
@@ -106,6 +124,15 @@ def users_in_scope(ctx):
 	"""The users the page reports on: one if picked, else everyone allowed."""
 	picked = ctx["filters"].get("it_user")
 	return [picked] if picked else ctx["allowed_users"]
+
+
+def score_users(ctx):
+	"""The users in scope whose evaluation scores the caller may see.
+
+	Scores are confidential. Without read permission on IT Staff Evaluation a person sees only their own.
+	"""
+	users = users_in_scope(ctx)
+	return users if ctx["all_scores"] else [u for u in users if u == frappe.session.user]
 
 
 def full_names(users):

@@ -39,12 +39,22 @@ MAX_VALUE = 40  # characters of an old or new value
 SHARPER_EVENT = {
 	"Helpdesk Request": [("workflow_state", "Ticket status changed")],
 	"Task": [("status", "Task status changed"), ("progress", "Progress updated")],
+	"Project": [("status", "Project status changed"), ("percent_complete", "Progress updated")],
 	"SIM Management": [("status", "SIM status changed")],
 	"IT Asset Management": [("current_status", "Asset status changed")],
 }
-# The record types the list can show, in the order of the page's type picker. A filter outside these shows all.
-DOCTYPES = ("Helpdesk Request", "Task", "Request New SIM", "SIM Management", "IT Asset Management")
-UPDATED_EVENTS = ("Ticket updated", "Task updated", "SIM updated", "Asset updated", "SIM request updated")
+# The record types of the Recent Changes list, in the order of its type picker. No filter shows all of these.
+DEFAULT_DOCTYPES = ("Helpdesk Request", "Task", "Request New SIM", "SIM Management", "IT Asset Management")
+# Projects show only when asked for, on the Projects & Tasks tab.
+DOCTYPES = (*DEFAULT_DOCTYPES, "Project")
+UPDATED_EVENTS = (
+	"Ticket updated", "Task updated", "SIM updated", "Asset updated", "SIM request updated", "Project updated")
+# Only these fields are named for a doctype listed here. A Project also holds contract values, costs and margins,
+# which people who may open this page may not be allowed to see.
+SHOWN_FIELDS = {
+	"Project": ("project_name", "status", "percent_complete", "expected_start_date", "expected_end_date",
+		"department", "priority"),
+}
 
 SEARCH_COLUMNS = [
 	"u.name LIKE @P@", "u.title LIKE @P@", "u.event LIKE @P@", "u.status LIKE @P@", "u.doctype LIKE @P@",
@@ -73,15 +83,18 @@ class Changes:
 			self.params["owner"] = self.picked
 
 	def rows(self, limit=10, offset=0, search=None, doctype=None):
-		"""`doctype` narrows the list to one record type from DOCTYPES. Anything else shows every type."""
+		"""`doctype` narrows the list to one or more record types from DOCTYPES, such as "Project,Task".
+		Anything else shows DEFAULT_DOCTYPES."""
 		parts = {
 			"Helpdesk Request": self._tickets,
 			"Task": self._tasks,
+			"Project": self._projects,
 			"Request New SIM": self._sim_requests,
 			"SIM Management": self._sims,
 			"IT Asset Management": self._assets,
 		}
-		wanted = [doctype] if doctype in DOCTYPES else DOCTYPES
+		asked = str(doctype or "").split(",")
+		wanted = [d for d in DOCTYPES if d in asked] or DEFAULT_DOCTYPES
 		union = " UNION ALL ".join(parts[d]() for d in wanted)
 		params = dict(self.params)
 		where = text_search.clause(search, SEARCH_COLUMNS, params)
@@ -134,6 +147,9 @@ class Changes:
 		if not data:
 			return None
 		fields = [c for c in data.get("changed") or [] if c[0] not in ("modified", "modified_by")]
+		shown = SHOWN_FIELDS.get(row.doctype)
+		if shown:
+			fields = [c for c in fields if c[0] in shown]
 		names = {f for f, _old, _new in fields}
 		for field, event in SHARPER_EVENT.get(row.doctype, []):
 			if field in names and row.event in UPDATED_EVENTS:
@@ -145,7 +161,8 @@ class Changes:
 		]
 		if len(fields) > MAX_FIELDS:
 			parts.append(f"and {len(fields) - MAX_FIELDS} more")
-		for key, word in (("added", "added"), ("removed", "removed"), ("row_changed", "changed")):
+		tables = () if shown else (("added", "added"), ("removed", "removed"), ("row_changed", "changed"))
+		for key, word in tables:
 			for table, count in _rows_by_table(data.get(key)).items():
 				parts.append(f"{_label(meta, table)}: {count} {'row' if count == 1 else 'rows'} {word}")
 		return ", ".join(parts) or None
@@ -181,6 +198,15 @@ class Changes:
 			FROM ({TASK_BASE}) x
 			INNER JOIN `tabTask` h ON h.name = x.name
 			WHERE h.modified >= %(since)s AND {self.tasks.scope_sql()}
+		"""
+
+	def _projects(self):
+		return f"""
+			SELECT 'Project' AS doctype, p.name, p.project_name AS title,
+				CASE WHEN {IS_NEW.replace("h.", "p.")} THEN 'New project' ELSE 'Project updated' END AS event,
+				CONCAT(p.status, ', ', ROUND(IFNULL(p.percent_complete, 0)), '%%') AS status,
+				p.modified_by AS by_user, p.modified AS changed_at
+			{self.tasks.project_source()} AND p.modified >= %(since)s
 		"""
 
 	def _sim_requests(self):
@@ -227,10 +253,11 @@ def _short(meta, field, value):
 	"""The value as the form shows it (40% for a percent, dates in the user's format), cut to MAX_VALUE."""
 	if value in (None, ""):
 		return "empty"
-	# Version keeps some values as raw numbers (0.0) and some already formatted ("40.0%"). Format only the raw ones.
+	# Version keeps some values raw (0.0, 2026-12-31) and some already formatted ("40.0%", "31-12-2026"). Format only
+	# the raw ones: reading a formatted date again can swap its day and month.
 	df = meta.get_field(field)
 	numeric = isinstance(value, (int, float)) and df and df.fieldtype in ("Percent", "Float", "Currency", "Int")
-	dated = isinstance(value, str) and df and df.fieldtype in ("Date", "Datetime")
+	dated = isinstance(value, str) and re.match(r"\d{4}-\d{2}-\d{2}", value) and df and df.fieldtype in ("Date", "Datetime")
 	shown = frappe.format_value(value, df) if numeric or dated else value
 	text = re.sub(r"\.0+(?=%?$)", "", " ".join(strip_html(str(shown)).split()))
 	return text if len(text) <= MAX_VALUE else text[: MAX_VALUE - 1] + "…"

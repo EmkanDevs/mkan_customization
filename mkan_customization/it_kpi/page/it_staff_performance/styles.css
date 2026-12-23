@@ -634,6 +634,8 @@ body[data-route="it-staff-performance"] .it-company-pick { cursor: pointer; }
 .it-ticker-badge { padding: 1px 6px; border-radius: 4px; background: #f59e0b; color: #fff; font-size: 11px; font-weight: 700;
 	text-transform: uppercase; animation: it-pulse 1.2s ease-in-out 6; }
 @keyframes it-pulse { 50% { opacity: 0.35; } }
+.it-ticker-track.it-moving.it-single { animation-name: it-ticker-cross; }
+@keyframes it-ticker-cross { from { transform: translateX(var(--it-from, 100%)); } to { transform: translateX(-100%); } }
 @keyframes it-ticker-move { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) {
 	.it-ticker-track.it-moving { animation: none; }
@@ -758,7 +760,7 @@ body[data-route="it-staff-performance"] .kpi-stat.it-tilt { box-shadow: 0 10px 2
 @keyframes it-pop { from { opacity: 0; transform: translateY(-12px) scale(0.98); } to { opacity: 1; transform: none; } }
 
 /* The newest change in the list and in the strip has a shimmer running across its label. */
-.it-changes tbody tr:first-child .kpi-pill,
+.it-changes tbody tr.it-newest .kpi-pill,
 .it-ticker-copy:first-child .it-ticker-item:first-child .kpi-pill {
 	background-image: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.75) 50%, transparent 70%);
 	background-size: 250% 100%; animation: it-shimmer 2.4s ease-in-out infinite; }
@@ -766,7 +768,7 @@ body[data-route="it-staff-performance"] .kpi-stat.it-tilt { box-shadow: 0 10px 2
 
 @media (prefers-reduced-motion: reduce) {
 	.it-changes.kpi-box::before, .kpi-stat:hover .it-card-icon, .kpi-stat.it-alert:hover .it-card-icon, .it-tab-in,
-	.it-live-banner.it-pop, .it-changes tbody tr:first-child .kpi-pill,
+	.it-live-banner.it-pop, .it-changes tbody tr.it-newest .kpi-pill,
 	.it-ticker-copy:first-child .it-ticker-item:first-child .kpi-pill { animation: none; }
 }
 

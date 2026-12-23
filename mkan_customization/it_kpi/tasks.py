@@ -140,16 +140,14 @@ class Tasks:
 		self._tidy_rows(rows)
 		return {"total": total, "rows": rows}
 
-	def projects(self, limit=10, offset=0, search=None):
-		"""Projects that hold IT tasks, or belong to an IT department. Not limited to the period."""
-		params = dict(self.params)
+	def project_source(self):
+		"""FROM and WHERE for the IT projects: `p` is the Project, `it` counts its IT tasks."""
 		where = "it.project IS NOT NULL" if self.picked else (
 			"(it.project IS NOT NULL OR p.department IN %(departments)s)"
 		)
 		if "project" in self.params:
 			where += " AND p.name = %(project)s"
-		where += " AND " + text_search.clause(search, PROJECT_SEARCH_COLUMNS, params)
-		source = f"""
+		return f"""
 			FROM `tabProject` p
 			LEFT JOIN (
 				SELECT x.project, COUNT(*) AS tasks, SUM(x.status = 'Completed') AS done
@@ -159,6 +157,12 @@ class Tasks:
 			) it ON it.project = p.name
 			WHERE {where}
 		"""
+
+	def projects(self, limit=10, offset=0, search=None):
+		"""Projects that hold IT tasks, or belong to an IT department. Not limited to the period."""
+		params = dict(self.params)
+		where = text_search.clause(search, PROJECT_SEARCH_COLUMNS, params)
+		source = f"{self.project_source()} AND {where}"
 		total = frappe.db.sql(f"SELECT COUNT(*) {source}", params)[0][0]
 		rows = frappe.db.sql(
 			f"""

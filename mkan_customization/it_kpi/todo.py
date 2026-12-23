@@ -19,7 +19,7 @@ def get_todo(ctx):
 	attention = Attention(ctx)
 	picked = ctx["filters"].get("it_user")
 	return {
-		"is_me": ctx["staff_only"],
+		"is_me": ctx["own_view"],
 		"name": full_names([picked]).get(picked) if picked else None,
 		"days": PENDING_DAYS,
 		"groups": {key: _group(attention, kinds) for key, kinds in GROUPS.items()},
@@ -35,7 +35,7 @@ def _group(attention, kinds):
 
 def get_nudges(ctx):
 	"""Only for the person's own records. A manager looking at the team gets no banner."""
-	if not ctx["staff_only"]:
+	if not ctx["own_view"]:
 		return None
 	attention = Attention(ctx)
 	aged, overdue = attention.rows("aged_tickets", 1, 0), attention.rows("overdue_tasks", 1, 0)
