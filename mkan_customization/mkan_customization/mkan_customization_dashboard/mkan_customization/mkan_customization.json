@@ -1,0 +1,114 @@
+{
+ "cards": [
+  {
+   "card": "Open Petty Cash Requests"
+  },
+  {
+   "card": "Petty Cash Requested Amount"
+  },
+  {
+   "card": "Open PR Service Requests"
+  },
+  {
+   "card": "Helpdesk Requests"
+  },
+  {
+   "card": "Pending User Role Requests"
+  },
+  {
+   "card": "Active Sub-Contracts"
+  },
+  {
+   "card": "Gov Documents Expiring Next Month"
+  },
+  {
+   "card": "Site Violation Penalties"
+  },
+  {
+   "card": "IT Assets In Use"
+  },
+  {
+   "card": "No of PR Request Service"
+  },
+  {
+   "card": "Project Permit (Excavation Permits)"
+  },
+  {
+   "card": "Partially Fulfilled or Unfulfilled Sub-Contracts"
+  }
+ ],
+ "charts": [
+  {
+   "chart": "Helpdesk Requests Trend",
+   "width": "Full"
+  },
+  {
+   "chart": "Petty Cash Requests by Status",
+   "width": "Half"
+  },
+  {
+   "chart": "PR Service Requests by Status",
+   "width": "Half"
+  },
+  {
+   "chart": "Petty Cash Amount by Department",
+   "width": "Full"
+  },
+  {
+   "chart": "User Role Requests by Status",
+   "width": "Half"
+  },
+  {
+   "chart": "Yearly Rent by Project",
+   "width": "Half"
+  },
+  {
+   "chart": "Site Violation Penalties by Project",
+   "width": "Full"
+  },
+  {
+   "chart": "SIM Cards by Status",
+   "width": "Half"
+  },
+  {
+   "chart": "Gov Documents by Type",
+   "width": "Half"
+  },
+  {
+   "chart": "Total IT Ticket Per Service Group",
+   "width": "Full"
+  },
+  {
+   "chart": "Total IT Ticket Per Service Type",
+   "width": "Half"
+  },
+  {
+   "chart": "IT Assets per Location",
+   "width": "Half"
+  },
+  {
+   "chart": "Public Relation Visits Stats",
+   "width": "Full"
+  },
+  {
+   "chart": "Request for Quotation Requests",
+   "width": "Half"
+  },
+  {
+   "chart": "Expense Claim Amounts per User",
+   "width": "Half"
+  }
+ ],
+ "creation": "2026-12-17 13:57:27.567113",
+ "dashboard_name": "Mkan Customization",
+ "docstatus": 0,
+ "doctype": "Dashboard",
+ "idx": 0,
+ "is_default": 0,
+ "is_standard": 1,
+ "modified": "2026-12-17 13:57:40.984738",
+ "modified_by": "Administrator",
+ "module": "Mkan Customization",
+ "name": "Mkan Customization",
+ "owner": "Administrator"
+}

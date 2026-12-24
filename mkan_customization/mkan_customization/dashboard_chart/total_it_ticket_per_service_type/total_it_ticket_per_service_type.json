@@ -1,5 +1,4 @@
 {
- "aggregate_function_based_on": "penalty_amount",
  "based_on": "",
  "chart_name": "Total IT Ticket Per Service Type",
  "chart_type": "Group By",

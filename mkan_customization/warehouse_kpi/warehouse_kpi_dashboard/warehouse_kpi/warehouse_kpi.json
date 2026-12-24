@@ -1,0 +1,43 @@
+{
+ "cards": [
+  {
+   "card": "Warehouse Evaluations"
+  },
+  {
+   "card": "Warehouse Average Score"
+  },
+  {
+   "card": "Warehouse Draft Evaluations"
+  }
+ ],
+ "charts": [
+  {
+   "chart": "Warehouse Average Score Trend",
+   "width": "Full"
+  },
+  {
+   "chart": "Warehouse Average Score by Staff",
+   "width": "Half"
+  },
+  {
+   "chart": "Warehouse Evaluations per Month",
+   "width": "Half"
+  },
+  {
+   "chart": "Warehouse Average Score by Warehouse",
+   "width": "Full"
+  }
+ ],
+ "creation": "2026-12-17 13:57:27.868054",
+ "dashboard_name": "Warehouse KPI",
+ "docstatus": 0,
+ "doctype": "Dashboard",
+ "idx": 0,
+ "is_default": 0,
+ "is_standard": 1,
+ "modified": "2026-12-17 13:57:41.285564",
+ "modified_by": "Administrator",
+ "module": "Warehouse KPI",
+ "name": "Warehouse KPI",
+ "owner": "Administrator"
+}
