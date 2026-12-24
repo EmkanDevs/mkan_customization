@@ -270,6 +270,10 @@ class StockBalanceReport:
 		if self.filters.get("ignore_closing_balance"):
 			return []
 
+		# ERPNext 16 removed this doctype. Without it the opening is worked out from the ledger.
+		if not frappe.db.exists("DocType", "Closing Stock Balance"):
+			return []
+
 		table = frappe.qb.DocType("Closing Stock Balance")
 
 		query = (

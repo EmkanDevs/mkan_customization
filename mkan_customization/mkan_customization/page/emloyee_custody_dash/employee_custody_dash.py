@@ -62,6 +62,10 @@ def get_sim_cards(employee, active_only=0):
 
 @frappe.whitelist()
 def get_vehicles(employee):
+    # Vehicles comes from the Vehicle Management app, which is not on every site.
+    if not frappe.db.table_exists("Vehicles"):
+        return []
+
     data = frappe.db.sql("""
         SELECT
             v.name AS vehicle_id,

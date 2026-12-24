@@ -3,7 +3,7 @@ import frappe
 
 def _count(doctype, filters=None):
     """Count only records visible to the current user."""
-    rows = frappe.get_list(doctype, filters=filters, fields=["count(name) as count"])
+    rows = frappe.get_list(doctype, filters=filters, fields=[{"COUNT": "name", "as": "count"}])
     return int(rows[0].count or 0) if rows else 0
 
 
@@ -363,7 +363,7 @@ def get_analytics_data():
         # Applicants by Status
         app_status_counts = {"Open": 0, "Replied": 0, "Hold": 0, "Accepted": 0, "Rejected": 0}
         db_app_statuses = frappe.get_list(
-            "Job Applicant", fields=["status", "count(name) as count"], group_by="status"
+            "Job Applicant", fields=["status", {"COUNT": "name", "as": "count"}], group_by="status"
         )
         for row in db_app_statuses:
             if row.status in app_status_counts:
@@ -380,7 +380,7 @@ def get_analytics_data():
         # Offer Status
         offer_status_counts = {"Awaiting Response": 0, "Accepted": 0, "Rejected": 0}
         db_offer_statuses = frappe.get_list(
-            "Job Offer", fields=["status", "count(name) as count"], group_by="status"
+            "Job Offer", fields=["status", {"COUNT": "name", "as": "count"}], group_by="status"
         )
         for row in db_offer_statuses:
             if row.status in offer_status_counts:
@@ -396,11 +396,11 @@ def get_analytics_data():
         pending_interview = frappe.get_list(
             "Interview",
             filters={"status": ["in", ["Pending", "Under Review", "Scheduled"]]},
-            fields=["name", "job_applicant", "interview_round"],
+            fields=["name", "job_applicant", "interview_type"],
             limit=1
         )
         if pending_interview:
-            round_name = pending_interview[0].interview_round or "Interview"
+            round_name = pending_interview[0].interview_type or "Interview"
             int_subtitle = f"{round_name} remains under review"
         else:
             int_subtitle = "No interviews currently under review"

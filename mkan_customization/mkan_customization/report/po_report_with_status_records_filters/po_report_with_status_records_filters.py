@@ -47,10 +47,10 @@ def get_data(filters):
             po.grand_total,
             po.set_warehouse,
 
-            (select poi.project_name 
+            (select poi.project 
              from `tabPurchase Order Item` poi 
              where poi.parent = po.name 
-             and poi.project_name is not null 
+             and poi.project is not null 
              limit 1) as item_project
 
         from `tabPurchase Order` po

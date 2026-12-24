@@ -59,7 +59,7 @@ def search_evaluations(filters, search=None, limit=10):
 		order_by="from_date desc, creation desc",
 		limit_page_length=max(1, min(cint(limit) or 10, 50)),
 	)
-	total = _get_list(conds, own_view, or_filters=or_filters, fields=["count(name) as total"])[0].total
+	total = _get_list(conds, own_view, or_filters=or_filters, fields=[{"COUNT": "name", "as": "total"}])[0].total
 	return {"rows": rows, "total": total}
 
 

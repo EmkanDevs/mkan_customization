@@ -1396,7 +1396,7 @@ frappe.rcc.WorkspaceTab = class WorkspaceTab {
 								<td class="rcc-is-cell-id">
 									<span class="rcc-is-id-text">${frappe.utils.escape_html(key)}</span>
 								</td>
-								<td class="rcc-is-cell-round">${frappe.utils.escape_html(item.interview_round || "—")}</td>
+								<td class="rcc-is-cell-round">${frappe.utils.escape_html(item.interview_type || "—")}</td>
 								<td class="rcc-is-cell-date">${frappe.utils.escape_html(date_formatted)}</td>
 								<td class="rcc-is-cell-status">${status_html}</td>
 								<td class="rcc-is-cell-rating">${rating_html}</td>
@@ -1411,7 +1411,7 @@ frappe.rcc.WorkspaceTab = class WorkspaceTab {
 							<thead>
 								<tr>
 									<th style="width: 25%;">${__("Interview")}</th>
-									<th style="width: 27%;">${__("Interview Round")}</th>
+									<th style="width: 27%;">${__("Interview Type")}</th>
 									<th style="width: 18%;">${__("Date")}</th>
 									<th style="width: 15%;">${__("Status")}</th>
 									<th style="width: 15%;">${__("Rating")}</th>
@@ -1488,10 +1488,10 @@ frappe.rcc.WorkspaceTab = class WorkspaceTab {
 			title: __("Schedule Interview"),
 			fields: [
 				{
-					label: __("Interview Round"),
-					fieldname: "interview_round",
+					label: __("Interview Type"),
+					fieldname: "interview_type",
 					fieldtype: "Link",
-					options: "Interview Round",
+					options: "Interview Type",
 					reqd: 1,
 				},
 			],
@@ -1501,17 +1501,16 @@ frappe.rcc.WorkspaceTab = class WorkspaceTab {
 				frappe.call({
 					method: "hrms.hr.doctype.job_applicant.job_applicant.create_interview",
 					args: {
-						doc: self.current_doc,
-						interview_round: values.interview_round,
+						job_applicant: self.current_doc.name,
+						interview_type: values.interview_type,
 					},
 					freeze: true,
 					freeze_message: __("Creating Interview…"),
 					callback: function (r) {
-						frappe.show_alert({
-							message: __("Interview created successfully"),
-							indicator: "green",
-						});
-						self.load_interview_summary(self.current_doc.name);
+						if (!r || !r.message) return;
+						// HRMS returns an unsaved Interview. Open it so the date can be filled and saved.
+						const [interview] = frappe.model.sync(r.message);
+						frappe.set_route("Form", interview.doctype, interview.name);
 					},
 				});
 			},
@@ -2139,7 +2138,7 @@ frappe.rcc.WorkspaceTab = class WorkspaceTab {
 			],
 			"Interview": [
 				{ label: "Job Applicant", value: doc.job_applicant },
-				{ label: "Interview Round", value: doc.interview_round },
+				{ label: "Interview Type", value: doc.interview_type },
 				{ label: "Scheduled On", value: doc.scheduled_on },
 				{ label: "Status", value: doc.status },
 			],
@@ -2330,7 +2329,7 @@ frappe.rcc.WorkspaceTab = class WorkspaceTab {
 		}
 		if (doctype === "Interview Feedback") {
 			if (fieldname === "interview") return this.if_on_interview(control.doc);
-			if (fieldname === "interview_round") return this.if_on_interview_round(control.doc);
+			if (fieldname === "interview_type") return this.if_on_interview_type(control.doc);
 		}
 		if (doctype === "Job Offer") {
 			if (fieldname === "job_applicant") return this.jo_on_applicant(control.doc);
@@ -2403,23 +2402,23 @@ frappe.rcc.WorkspaceTab = class WorkspaceTab {
 		}
 	}
 
-	// Interview Feedback: pull round + applicant from the chosen Interview.
+	// Interview Feedback: pull type + applicant from the chosen Interview.
 	if_on_interview(doc) {
 		if (!doc || !doc.interview) return;
 		const self = this;
 		return frappe.db.get_doc("Interview", doc.interview).then(function (interview) {
-			self.set_form_value("interview_round", interview.interview_round);
+			self.set_form_value("interview_type", interview.interview_type);
 			self.set_form_value("job_applicant", interview.job_applicant);
 		});
 	}
 
-	// Interview Feedback: seed the skill grid from the round's expected skills.
-	if_on_interview_round(doc) {
-		if (!doc || !doc.interview_round) return;
+	// Interview Feedback: seed the skill grid from the type's expected skills.
+	if_on_interview_type(doc) {
+		if (!doc || !doc.interview_type) return;
 		const self = this;
 		frappe.call({
 			method: "hrms.hr.doctype.interview.interview.get_expected_skill_set",
-			args: { interview_round: doc.interview_round },
+			args: { interview_type: doc.interview_type },
 			callback: function (r) {
 				if (r && r.message) self.set_child_rows("skill_assessment", r.message);
 			},
@@ -2474,21 +2473,15 @@ frappe.rcc.WorkspaceTab = class WorkspaceTab {
 		});
 	}
 
-	// Appointment Letter: load introduction / closing notes / terms from a template.
+	// Appointment Letter: load the letter text from a template.
 	al_on_template(doc) {
 		if (!doc || !doc.appointment_letter_template) return;
 		const self = this;
-		frappe.call({
-			method: "hrms.hr.doctype.appointment_letter.appointment_letter.get_appointment_letter_details",
-			args: { template: doc.appointment_letter_template },
-			callback: function (r) {
-				const body = r && r.message;
-				if (!body) return;
-				self.set_form_value("introduction", body[0].introduction);
-				self.set_form_value("closing_notes", body[0].closing_notes);
-				self.set_child_rows("terms", (body[1] && body[1].description) || []);
-			},
-		});
+		return frappe.db
+			.get_value("Appointment Letter Template", doc.appointment_letter_template, "letter_body")
+			.then(function (r) {
+				self.set_form_value("letter_body", (r && r.message && r.message.letter_body) || "");
+			});
 	}
 
 	// Employee Onboarding: sync employee name + linked Employee record.

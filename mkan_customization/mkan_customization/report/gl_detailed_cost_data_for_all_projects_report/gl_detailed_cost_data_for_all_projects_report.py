@@ -171,7 +171,11 @@ def get_data(filters):
             "gle.project = %(project)s"
         )
 
-    if filters.get("department"):
+    # Department is on GL Entry only where it is set up as an accounting dimension.
+    has_department = frappe.db.has_column("GL Entry", "department")
+    department_column = "gle.department" if has_department else "NULL"
+
+    if filters.get("department") and has_department:
         conditions.append(
             "gle.department = %(department)s"
         )
@@ -208,7 +212,7 @@ def get_data(filters):
             gle.voucher_no AS voucher_no,
             gle.project AS project,
             prj.project_name AS project_name,
-            gle.department AS department,
+            {department_column} AS department,
             gle.remarks AS remarks
 
         FROM `tabGL Entry` gle

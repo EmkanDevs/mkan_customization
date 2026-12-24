@@ -59,7 +59,7 @@ def get_data(filters):
         SELECT
             po.name AS po_no,
             poi.project AS project_code,
-            poi.project_name AS project_name,
+            proj.project_name AS project_name,
             po.transaction_date AS po_date,
             po.supplier AS supplier_code,
             sup.supplier_name AS supplier_name,
@@ -69,7 +69,7 @@ def get_data(filters):
             poi.rate
         FROM `tabPurchase Order` po
         JOIN `tabPurchase Order Item` poi ON poi.parent = po.name
-        LEFT JOIN `tabProject` proj ON proj.name = po.project
+        LEFT JOIN `tabProject` proj ON proj.name = poi.project
         LEFT JOIN `tabSupplier` sup ON sup.name = po.supplier
         WHERE po.docstatus = 1
         {where_clause}

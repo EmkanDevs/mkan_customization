@@ -164,7 +164,7 @@ def execute(filters=None):
         )
 
         sle["custom_remark"] = (
-            voucher_details.stock_entries.get(sle.voucher_no).custom_remark
+            voucher_details.stock_entries.get(sle.voucher_no).get("custom_remark")
             if sle.voucher_type == "Stock Entry"
             and voucher_details.stock_entries.get(sle.voucher_no)
             else None
@@ -256,6 +256,8 @@ def get_voucher_details(sl_entries):
     suppliers = {}
     stock_entry_details = {}
     if stock_entry_names:
+        # This custom field is not on every site.
+        remark_field = ["custom_remark"] if frappe.db.has_column("Stock Entry", "custom_remark") else []
         stock_entries = {
             d.name: d
             for d in frappe.get_all(
@@ -269,7 +271,7 @@ def get_voucher_details(sl_entries):
                     "custom_supplier_code",
                     "custom_suppliers_name",
                     "supplier",
-                    "custom_remark",
+                    *remark_field,
                 ],
             )
         }
@@ -963,7 +965,10 @@ def get_opening_balance_from_batch(filters, columns, sl_entries):
 
     opening_data = frappe.get_all(
         "Stock Ledger Entry",
-        fields=["sum(actual_qty) as qty_after_transaction", "sum(stock_value_difference) as stock_value"],
+        fields=[
+            {"SUM": "actual_qty", "as": "qty_after_transaction"},
+            {"SUM": "stock_value_difference", "as": "stock_value"},
+        ],
         filters=query_filters,
     )[0]
 

@@ -31,10 +31,10 @@ def get_columns():
 			"width": 140,
 		},
 		{
-			"label": "Round",
-			"fieldname": "interview_round",
+			"label": "Interview Type",
+			"fieldname": "interview_type",
 			"fieldtype": "Link",
-			"options": "Interview Round",
+			"options": "Interview Type",
 			"width": 130,
 		},
 		{
@@ -83,8 +83,8 @@ def get_data(filters=None):
 
 	if filters.get("designation"):
 		query_filters["designation"] = filters["designation"]
-	if filters.get("interview_round"):
-		query_filters["interview_round"] = filters["interview_round"]
+	if filters.get("interview_type"):
+		query_filters["interview_type"] = filters["interview_type"]
 	if filters.get("status"):
 		query_filters["status"] = filters["status"]
 	if filters.get("from_date"):
@@ -99,7 +99,7 @@ def get_data(filters=None):
 		"name",
 		"job_applicant",
 		"designation",
-		"interview_round",
+		"interview_type",
 		"scheduled_on",
 		"status",
 	]
@@ -142,7 +142,7 @@ def get_data(filters=None):
 					"interview": i.name,
 					"job_applicant": i.job_applicant,
 					"designation": i.designation,
-					"interview_round": i.interview_round,
+					"interview_type": i.interview_type,
 					"scheduled_on": i.scheduled_on,
 					"status": i.status,
 					"interviewer": fb.interviewer,
@@ -156,7 +156,7 @@ def get_data(filters=None):
 					"interview": i.name,
 					"job_applicant": i.job_applicant,
 					"designation": i.designation,
-					"interview_round": i.interview_round,
+					"interview_type": i.interview_type,
 					"scheduled_on": i.scheduled_on,
 					"status": i.status,
 					"interviewer": "",

@@ -41,6 +41,10 @@ def execute(filters=None):
     
     where_clause = "WHERE " + " AND ".join(conditions) if conditions else ""
     
+    # The column exists only where Petty Cash Request has a workflow.
+    has_workflow = frappe.db.has_column("Petty Cash Request", "workflow_state")
+    workflow_state = "pc.workflow_state" if has_workflow else "NULL"
+
     # SQL query to fetch data
     query = f"""
         SELECT 
@@ -51,7 +55,7 @@ def execute(filters=None):
             pc.required_amount AS amount,
             pc.cost_center,
             pc.status,
-            pc.workflow_state,
+            {workflow_state} AS workflow_state,
             pc.project,
             p.project_name,
             pc.priority,

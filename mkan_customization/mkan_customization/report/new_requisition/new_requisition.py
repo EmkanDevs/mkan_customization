@@ -3,6 +3,10 @@
 
 import frappe
 
+# Custom fields that are not on every site. Their columns are shown only where they exist.
+OPTIONAL_FIELDS = ("custom_type_of_transportation", "custom_city", "custom_from_date", "custom_to_date")
+
+
 def execute(filters=None):
     if not filters:
         filters = {}
@@ -14,7 +18,7 @@ def execute(filters=None):
 
 
 def get_columns():
-    return [
+    columns = [
         {"label": "Requisition", "fieldname": "name", "fieldtype": "Link", "options": "New Requisition", "width": 180},
         {"label": "Requested On", "fieldname": "requested_on", "fieldtype": "Date", "width": 120},
         {"label": "Subject", "fieldname": "subject", "fieldtype": "Data", "width": 200},
@@ -28,6 +32,12 @@ def get_columns():
         {"label": "To Date", "fieldname": "custom_to_date", "fieldtype": "Date", "width": 120},
         {"label": "Project", "fieldname": "for_project", "fieldtype": "Link", "options": "Project", "width": 150},
     ]
+    missing = set(OPTIONAL_FIELDS) - set(existing_optional_fields())
+    return [c for c in columns if c["fieldname"] not in missing]
+
+
+def existing_optional_fields():
+    return [f for f in OPTIONAL_FIELDS if frappe.db.has_column("New Requisition", f)]
 
 
 def get_data(filters):
@@ -36,6 +46,8 @@ def get_data(filters):
         conditions += " AND for_project = %(for_project)s"
     if filters.get("name"):
         conditions += " AND name = %(name)s"
+
+    optional_columns = "".join(f"{f}, " for f in existing_optional_fields())
 
     return frappe.db.sql(f"""
         SELECT
@@ -46,10 +58,7 @@ def get_data(filters):
             request_from,
             service_group,
             department_service,
-            custom_type_of_transportation,
-            custom_city,
-            custom_from_date,
-            custom_to_date,
+            {optional_columns}
             for_project
         FROM
             `tabNew Requisition`

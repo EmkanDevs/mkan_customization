@@ -469,13 +469,15 @@ def get_customers(filters):
 	conditions, values = [], {}
 
 	conditions.append("c.custom_is_business_partner = 1")
+	# The UNICR field is not on every site.
+	unicr_column = "c.custom_customer_unicr" if frappe.db.has_column("Customer", "custom_customer_unicr") else "NULL"
 
 	if filters.get("party"):
 		conditions.append("c.name = %(party)s")
 		values["party"] = filters.get("party")
 
 	if filters.get("tax_id"):
-		conditions.append("(c.tax_id like %(tax_id)s or c.custom_customer_unicr like %(tax_id)s)")
+		conditions.append(f"(c.tax_id like %(tax_id)s or {unicr_column} like %(tax_id)s)")
 		values["tax_id"] = "%{0}%".format(filters.get("tax_id"))
 
 	if filters.get("group_code"):
@@ -500,14 +502,14 @@ def get_customers(filters):
 			c.customer_name as bp_name,
 			c.customer_name_in_arabic as foreign_name,
 			c.tax_id as tax_id,
-			c.custom_customer_unicr as customer_unicr,
+			{unicr_column} as customer_unicr,
 			c.customer_group as group_code,
 			c.payment_terms as payment_terms,
 			c.disabled as disabled
 		from `tabCustomer` c
 		where {conditions}
 		order by c.customer_name
-		""".format(conditions=" and ".join(conditions)),
+		""".format(conditions=" and ".join(conditions), unicr_column=unicr_column),
 		values,
 		as_dict=True,
 	)

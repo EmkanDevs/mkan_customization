@@ -10,10 +10,10 @@ frappe.query_reports["Interview and Feedback"] = {
 			options: "Designation",
 		},
 		{
-			fieldname: "interview_round",
-			label: __("Interview Round"),
+			fieldname: "interview_type",
+			label: __("Interview Type"),
 			fieldtype: "Link",
-			options: "Interview Round",
+			options: "Interview Type",
 		},
 		{
 			fieldname: "interviewer",
