@@ -691,19 +691,19 @@ def split_account(account):
 def get_gl_balances(party_type, company=None):
 	"""Net outstanding balance per party from GL Entry, restricted to the
 	receivable/payable account type so advances/other ledgers don't bleed in."""
-	conditions = {
-		"party_type": party_type,
-		"is_cancelled": 0,
-	}
-	if company:
-		conditions["company"] = company
+	from frappe.query_builder.functions import Sum
 
-	rows = frappe.get_all(
-		"GL Entry",
-		filters=conditions,
-		group_by="party",
-		fields=["party", "sum(debit - credit) as balance"],
+	gle = frappe.qb.DocType("GL Entry")
+	query = (
+		frappe.qb.from_(gle)
+		.select(gle.party, (Sum(gle.debit) - Sum(gle.credit)).as_("balance"))
+		.where((gle.party_type == party_type) & (gle.is_cancelled == 0))
+		.groupby(gle.party)
 	)
+	if company:
+		query = query.where(gle.company == company)
+
+	rows = query.run(as_dict=True)
 
 	return {row["party"]: row["balance"] for row in rows}
 

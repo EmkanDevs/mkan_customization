@@ -1,0 +1,39 @@
+{
+ "cards": [
+  {
+   "card": "Accounts Evaluations"
+  },
+  {
+   "card": "Accounts Average Score"
+  },
+  {
+   "card": "Accounts Draft Evaluations"
+  }
+ ],
+ "charts": [
+  {
+   "chart": "Accounts Average Score Trend",
+   "width": "Full"
+  },
+  {
+   "chart": "Accounts Average Score by Staff",
+   "width": "Half"
+  },
+  {
+   "chart": "Accounts Evaluations per Month",
+   "width": "Half"
+  }
+ ],
+ "creation": "2026-12-17 13:57:27.778290",
+ "dashboard_name": "Accounts KPI",
+ "docstatus": 0,
+ "doctype": "Dashboard",
+ "idx": 0,
+ "is_default": 0,
+ "is_standard": 1,
+ "modified": "2026-12-17 13:57:41.198777",
+ "modified_by": "Administrator",
+ "module": "Accounts KPI",
+ "name": "Accounts KPI",
+ "owner": "Administrator"
+}

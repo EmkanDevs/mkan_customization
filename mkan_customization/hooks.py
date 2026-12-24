@@ -11,15 +11,16 @@ app_license = "GPL-3.0"
 # required_apps = []
 
 # Each item in the list will be shown as an app in the apps page
-# add_to_apps_screen = [
-# 	{
-# 		"name": "mkan_customization",
-# 		"logo": "/assets/mkan_customization/logo.png",
-# 		"title": "Mkan Customization",
-# 		"route": "/mkan_customization",
-# 		"has_permission": "mkan_customization.api.permission.has_app_permission"
-# 	}
-# ]
+add_to_apps_screen = [
+	{
+		"name": app_name,
+		"logo": "/assets/mkan_customization/images/mkan-logo.svg",
+		"title": app_title,
+		"route": "/desk/site-needs",
+		"has_permission": "mkan_customization.check_app_permission",
+		"sequence_id": 3,
+	}
+]
 
 # Includes in <head>
 # ------------------
@@ -163,7 +164,6 @@ override_doctype_class = {
 # Hook on document methods and events
 
 doc_events = {
-    "Purchase Order":{
     "Supplier": {
         "before_rename": "mkan_customization.mkan_customization.doc_events.party_merge.before_rename",
         "after_rename": "mkan_customization.mkan_customization.doc_events.party_merge.after_rename",
@@ -172,6 +172,7 @@ doc_events = {
         "before_rename": "mkan_customization.mkan_customization.doc_events.party_merge.before_rename",
         "after_rename": "mkan_customization.mkan_customization.doc_events.party_merge.after_rename",
     },
+    "Purchase Order":{
         "validate":"mkan_customization.mkan_customization.doc_events.purchase_order.after_insert"
     },
     "Material Request":{
@@ -200,7 +201,11 @@ doc_events = {
     },
     "Payment Entry":{
         "on_update": "mkan_customization.mkan_customization.doc_events.payment_entry.on_update",
-        "on_submit": "mkan_customization.cms_integration.webhook.on_payment_entry",
+        "on_submit": [
+            "mkan_customization.cms_integration.webhook.on_payment_entry",
+            "mkan_customization.mkan_customization.doc_events.payment_entry.on_submit",
+        ],
+        "on_cancel": "mkan_customization.mkan_customization.doc_events.payment_entry.on_cancel",
         "validate": [
             "mkan_customization.mkan_customization.doc_events.accounting_dimension_validation.validate",
             "mkan_customization.mkan_customization.doc_events.project_dimension_validation.validate",
@@ -484,6 +489,6 @@ depreciation_module._make_journal_entry_for_depreciation = (
     _make_journal_entry_for_depreciation
 )
 
-from mkan_customization.mkan_customization.override.journal_entry import apply_gl_entry_patch
-apply_gl_entry_patch()
+from mkan_customization.mkan_customization.override.journal_entry import apply_monkey_patches
+apply_monkey_patches()
 
