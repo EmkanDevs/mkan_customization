@@ -3,3 +3,4 @@ Warehouse KPI
 CMS Integration
 Accounts KPI
 IT KPI
+Purchasing KPI

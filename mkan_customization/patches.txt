@@ -2,6 +2,7 @@
 mkan_customization.accounts_kpi.patches.add_module_def
 # Patches added in this section will be executed before doctypes are migrated
 # Read docs to understand patches: https://frappeframework.com/docs/v14/user/en/database-migrations
+mkan_customization.purchasing_kpi.patches.add_module_def
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
 mkan_customization.mkan_customization.patches.add_project_settings_custom_fields
@@ -19,3 +20,8 @@ mkan_customization.accounts_kpi.patches.seed_evaluation_questions
 mkan_customization.it_kpi.patches.add_task_branch
 mkan_customization.it_kpi.patches.add_helpdesk_workflow_state
 mkan_customization.mkan_customization.patches.delete_item_accounting_depends_on
+mkan_customization.mkan_customization.patches.add_ported_custom_fields
+mkan_customization.mkan_customization.patches.add_purchasing_custom_fields
+mkan_customization.mkan_customization.patches.add_report_query_indexes
+mkan_customization.purchasing_kpi.patches.seed_evaluation_questions
+mkan_customization.mkan_customization.patches.setup_asset_repair_from_material_issue

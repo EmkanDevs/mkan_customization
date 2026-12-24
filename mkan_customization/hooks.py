@@ -492,3 +492,30 @@ depreciation_module._make_journal_entry_for_depreciation = (
 from mkan_customization.mkan_customization.override.journal_entry import apply_monkey_patches
 apply_monkey_patches()
 
+
+
+# Features ported from custom_addons (incharge bench)
+def _add_event(doctype, event, method):
+	events = doc_events.setdefault(doctype, {})
+	current = events.get(event, [])
+	events[event] = [*(current if isinstance(current, list) else [current]), method]
+
+
+for _event in ("validate", "after_insert", "on_trash"):
+	_add_event("Asset Repair", _event, "mkan_customization.mkan_customization.asset_repair.repair." + _event)
+for _event in ("on_update", "on_submit", "on_cancel", "after_delete"):
+	_add_event("Asset Repair", _event, "mkan_customization.mkan_customization.asset_repair.repair.keep_asset_out_of_order")
+for _event in ("on_submit", "before_cancel", "on_cancel"):
+	_add_event("Stock Entry", _event, "mkan_customization.mkan_customization.asset_repair.material_issue." + _event)
+_add_event("Salary Component", "validate", "mkan_customization.mkan_customization.doc_events.salary_component.validate")
+doctype_js['Asset Repair'] = "public/js/asset_repair.js"
+doctype_js['Medical Insurance Sheet'] = "public/js/medical_insurance_sheet_list.js"
+doctype_list_js = {**globals().get("doctype_list_js", {}), 'Medical Insurance Sheet': "public/js/medical_insurance_sheet_list.js"}
+doctype_js['Rental Equipment Timesheet'] = "public/js/rental_equipment_timesheet_list.js"
+doctype_list_js = {**globals().get("doctype_list_js", {}), 'Rental Equipment Timesheet': "public/js/rental_equipment_timesheet_list.js"}
+doctype_js['Salary Slip'] = "public/js/salary_slip_list.js"
+doctype_list_js = {**globals().get("doctype_list_js", {}), 'Salary Slip': "public/js/salary_slip_list.js"}
+app_include_js = [
+	"https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js",
+	"/assets/mkan_customization/js/report_print_fix.js",
+]

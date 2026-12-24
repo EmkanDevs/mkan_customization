@@ -1,0 +1,29 @@
+{
+ "content": null,
+ "creation": "2026-10-19 08:29:20.712986",
+ "docstatus": 0,
+ "doctype": "Page",
+ "idx": 0,
+ "modified": "2026-10-27 08:19:47.719598",
+ "modified_by": "Administrator",
+ "module": "Mkan Customization",
+ "name": "recruitment-control-center",
+ "owner": "Administrator",
+ "page_name": "recruitment-control-center",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "HR User"
+  },
+  {
+   "role": "HR Manager"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Recruitment Control Center"
+}
