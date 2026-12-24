@@ -21,7 +21,7 @@ def make_purchase_order(source_name, target_doc=None):
 
 		# Check if a Bid Tabulation Discussion exists for this RFQ
 		has_bid_tab = frappe.db.exists("Bid Tabulation Discussion", {
-			"reference_rfq": d.request_for_quotation
+			"request_for_quotation": d.request_for_quotation
 		})
 
 		is_valid = bool(has_bid_tab)
