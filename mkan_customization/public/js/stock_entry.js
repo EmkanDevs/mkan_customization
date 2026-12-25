@@ -11,7 +11,7 @@ erpnext.stock.StockEntry = class StockEntry extends erpnext.stock.StockEntry {
             erpnext.accounts.dimensions.update_dimension(this.frm, this.frm.doctype);
             if (this.frm.doc.company && erpnext.is_perpetual_inventory_enabled(this.frm.doc.company))
                 this.set_default_account("stock_adjustment_account", "expense_account");
-            if (!cost_center) {
+            if (!this.frm.doc.__onload?.load_after_mapping && frappe.model.can_read("Company")) {
                 this.set_default_account("cost_center", "cost_center");
             }
 
