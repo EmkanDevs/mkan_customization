@@ -3,8 +3,11 @@
 
 class ItProjectsView {
 	constructor({ parent, call }) {
-		this.$root = $(`<div><div class="it-ticker-slot"></div><div class="it-changes-slot"></div></div>`).appendTo(parent);
+		this.$root = $(`<div class="it-projects-view"><div class="it-ticker-slot"></div><div class="it-changes-slot"></div></div>`).appendTo(parent);
 		this.ticker = new ItTicker({ parent: this.$root.find(".it-ticker-slot"), call, feed: IT_PROJECT_FEED });
+		// Opens TV mode (tv_mode.js).
+		this.ticker.$root.append(`<button class="btn btn-default btn-xs it-tv-enter"
+			title="${__("Full screen with larger text, for a second monitor")}">${__("TV mode")}</button>`);
 		this.changes = new ItChangesView({
 			parent: this.$root.find(".it-changes-slot"),
 			call,
@@ -12,6 +15,7 @@ class ItProjectsView {
 			on_window: () => this.ticker.load(),
 		});
 		this.tasks = new ItTasksView({ parent: this.$root, call });
+		this.tasks.$root.addClass("it-tasks-view");
 	}
 
 	reset(opts = {}) {

@@ -158,10 +158,12 @@ class Tasks:
 			WHERE {where}
 		"""
 
-	def projects(self, limit=10, offset=0, search=None):
+	def projects(self, limit=10, offset=0, search=None, open_only=False):
 		"""Projects that hold IT tasks, or belong to an IT department. Not limited to the period."""
 		params = dict(self.params)
 		where = text_search.clause(search, PROJECT_SEARCH_COLUMNS, params)
+		if open_only:
+			where += " AND p.status NOT IN ('Completed', 'Cancelled')"
 		source = f"{self.project_source()} AND {where}"
 		total = frappe.db.sql(f"SELECT COUNT(*) {source}", params)[0][0]
 		rows = frappe.db.sql(
@@ -241,13 +243,13 @@ class Tasks:
 		return company.condition("x.company", self.filters)
 
 	def by_company(self):
-		"""Map company to its counts. Ignores the scope switch, so every company stays visible."""
+		"""Map company to its counts, None being CPC. Ignores the scope switch, so every company stays visible."""
 		rows = frappe.db.sql(
 			f"""
 			SELECT x.company, SUM({STARTED_IN}) AS started, SUM({DONE_IN}) AS done,
 				SUM({IS_OPEN}) AS open_now, SUM({IS_OVERDUE}) AS overdue
 			FROM ({BASE}) x
-			WHERE x.company IS NOT NULL AND {self.who_sql()}
+			WHERE {self.who_sql()}
 			GROUP BY x.company
 			""",
 			self.params,

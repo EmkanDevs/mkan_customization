@@ -48,6 +48,14 @@ const IT_FEED_HOLD_MS = 3000;
 const IT_FEED_STEP_MS = 3500;
 const IT_FEED_STEP_MOVE_MS = 800;
 const IT_FEED_PAUSE_KEY = "it_kpi_feed_paused";
+// How long the border light and the pulsing dot show that a change came in. The rest of the time they are still.
+const IT_FRESH_MS = 4500;
+
+function it_mark_fresh($el) {
+	ItPage.replay($el, "it-fresh");
+	clearTimeout($el.data("it_fresh_timer"));
+	$el.data("it_fresh_timer", setTimeout(() => $el.removeClass("it-fresh"), IT_FRESH_MS));
+}
 
 function it_change_window(feed = IT_MAIN_FEED) {
 	let saved = null;
@@ -100,7 +108,7 @@ class ItChangesView {
 			// The coloured bar at the row's left edge has the colour of what happened.
 			{ label: "When", cell: (r) =>
 				`<span class="it-ev-bar it-ev-${IT_CHANGE_COLOURS[r.event] || "amber"}"></span>`
-				+ `<span title="${e(frappe.datetime.str_to_user(r.changed_at))}">${e(frappe.datetime.prettyDate(r.changed_at))}</span>` },
+				+ comment_when(r.changed_at) }, // Frappe keeps "5 minutes ago" up to date
 			{ label: "What Happened", cell: (r) => ItUi.pill(r.event, IT_CHANGE_COLOURS[r.event] || "amber") },
 			{ label: "Document", cell: (r) =>
 				`<a class="it-doc" data-doctype="${e(r.doctype)}" data-name="${e(r.name)}"><b>${e(r.name)}</b></a>` },
@@ -131,7 +139,10 @@ class ItChangesView {
 				});
 			}
 			// New rows come in at the top, so bring the top into view.
-			if (fresh) this.scroll.to_top();
+			if (fresh) {
+				this.scroll.to_top();
+				it_mark_fresh(this.table.$root);
+			}
 			this.remember(data);
 		});
 	}
@@ -261,7 +272,6 @@ class ItAutoScroll {
 	// The rows were drawn again, newest first.
 	drawn() {
 		this.rows = $(this.el).find("tbody > tr").get();
-		if (this.rows[0]) this.rows[0].classList.add("it-newest");
 		this.refresh();
 	}
 
@@ -299,7 +309,7 @@ class ItAutoScroll {
 			this.next_step = performance.now() + IT_FEED_STEP_MS;
 			return;
 		}
-		$(rows).clone().addClass("it-loop-copy").removeClass("it-live-new it-row-rise it-newest").attr("aria-hidden", "true").appendTo($body);
+		$(rows).clone().addClass("it-loop-copy").removeClass("it-live-new it-row-rise").attr("aria-hidden", "true").appendTo($body);
 		this.loop = $body.children("tr.it-loop-copy")[0].offsetTop - head;
 	}
 
@@ -442,10 +452,11 @@ class ItTicker {
 				${ItUi.pill(r.event, IT_CHANGE_COLOURS[r.event] || "amber")}
 				<a class="it-doc" data-doctype="${e(r.doctype)}" data-name="${e(r.name)}"><b>${e(r.name)}</b></a>
 				${r.title ? `<span>${e(r.title)}</span>` : ""}
-				<span class="text-muted">${e(r.by || "")}, ${e(frappe.datetime.prettyDate(r.changed_at))}</span>
+				<span class="text-muted">${e(r.by || "")}, ${comment_when(r.changed_at)}</span>
 			</span>`;
 		}).join("");
 		this.items = `<span class="it-ticker-copy">${items}</span>`;
+		if (items.includes("it-ticker-new")) it_mark_fresh(this.$root);
 		this.width = null;
 		this.fit();
 	}

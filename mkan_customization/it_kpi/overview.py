@@ -1,6 +1,7 @@
 """Dashboard cards and trend, and the one-row-per-IT-user table of the Performance Report tab."""
 import frappe
 
+from mkan_customization.it_kpi import comparison
 from mkan_customization.it_kpi.evaluation_summary import EvaluationSummary
 from mkan_customization.it_kpi.inventory import Assets, Sims
 from mkan_customization.it_kpi.scope import full_names, it_team, users_in_scope
@@ -9,6 +10,7 @@ from mkan_customization.it_kpi.tickets import Tickets
 from mkan_customization.it_kpi.trend import Trend
 
 MIN_TEAM_FOR_AVERAGE = 3  # with fewer people an average would point at one colleague
+PERIOD_CARDS = ("tickets_raised", "tickets_closed", "tasks_started", "tasks_done", "assets_added", "sims_added")
 AVERAGE_KEYS = ("tickets_assigned", "tickets_closed", "tickets_open", "tasks_assigned", "tasks_done", "tasks_overdue",
 	"assets_added", "sims_added")
 
@@ -39,24 +41,35 @@ class Overview:
 		self.users = users_in_scope(ctx)
 
 	def data(self):
-		assets, sims = Assets(self.ctx), Sims(self.ctx)
-		tickets, tasks = Tickets(self.ctx), Tasks(self.ctx)
-		asset_stats, sim_stats, ticket_stats = assets.overview(), sims.overview(), tickets.overview()
-		task_stats = tasks.overview()
+		cards, trends = self.compared_cards()
+		filters = self.ctx["filters"]
 		return {
-			"cards": {
-				"tickets_raised": ticket_stats["cards"]["raised"],
-				"tickets_closed": ticket_stats["cards"]["closed"],
-				"tasks_started": task_stats["cards"]["started"],
-				"tasks_done": task_stats["cards"]["done"],
-				"assets_added": asset_stats["cards"]["added"],
-				"sims_added": sim_stats["cards"]["added"],
-				"assets_total": asset_stats["cards"]["total"],
-				"sims_total": sim_stats["cards"]["total"],
-			},
+			"cards": cards,
+			"trends": trends,
+			"compared_with": comparison.previous_range(filters),
 			"trend": Trend(self.ctx).data(),
-			"company_scope": self.ctx["filters"].company_scope,
-			"company": self.ctx["filters"].company,
+			"company_scope": filters.company_scope,
+			"company": filters.company,
+		}
+
+	def compared_cards(self):
+		"""The cards, and how each period card moved since the period before. Totals have no earlier number."""
+		cards = self._cards()
+		before = Overview(comparison.previous_ctx(self.ctx))._cards()
+		return cards, comparison.changes(cards, {key: before[key] for key in PERIOD_CARDS})
+
+	def _cards(self):
+		assets, sims = Assets(self.ctx).overview()["cards"], Sims(self.ctx).overview()["cards"]
+		tickets, tasks = Tickets(self.ctx).overview()["cards"], Tasks(self.ctx).overview()["cards"]
+		return {
+			"tickets_raised": tickets["raised"],
+			"tickets_closed": tickets["closed"],
+			"tasks_started": tasks["started"],
+			"tasks_done": tasks["done"],
+			"assets_added": assets["added"],
+			"sims_added": sims["added"],
+			"assets_total": assets["total"],
+			"sims_total": sims["total"],
 		}
 
 	def staff_rows(self):

@@ -1,0 +1,80 @@
+{#- Email programs ignore most stylesheets, so the styles are on the elements. All values are escaped with |e. -#}
+{%- set head = "padding:6px 8px;text-align:left;font-size:12px;color:#6b7280;border-bottom:1px solid #d1d5db;" -%}
+{%- set cell = "padding:7px 8px;font-size:13px;color:#1f2937;border-bottom:1px solid #e5e7eb;" -%}
+{%- set title = "margin:24px 0 8px;font-size:15px;color:#1f2937;" -%}
+<div style="background:#ffffff;color:#1f2937;padding:4px;">
+	<h2 style="margin:0 0 4px;font-size:18px;color:#1f2937;">{{ _("IT weekly summary") }}</h2>
+	<p style="margin:0;font-size:13px;color:#6b7280;">{{ period | e }}</p>
+
+	<h3 style="{{ title }}">{{ _("Activity") }}</h3>
+	<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
+		<tr>
+			<th style="{{ head }}"></th>
+			<th style="{{ head }}text-align:right;">{{ _("Last 7 days") }}</th>
+			<th style="{{ head }}text-align:right;">{{ _("7 days before") }}</th>
+		</tr>
+		{% for row in activity %}
+		<tr>
+			<td style="{{ cell }}">{{ row.label | e }}</td>
+			<td style="{{ cell }}text-align:right;"><b>{{ row.count }}</b></td>
+			<td style="{{ cell }}text-align:right;">{{ row.before }}</td>
+		</tr>
+		{% endfor %}
+	</table>
+
+	<h3 style="{{ title }}">{{ _("Open today") }}</h3>
+	<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
+		{% for row in waiting %}
+		<tr>
+			<td style="{{ cell }}">{{ row.label | e }}</td>
+			<td style="{{ cell }}text-align:right;"><b>{{ row.count }}</b></td>
+		</tr>
+		{% endfor %}
+	</table>
+
+	<h3 style="{{ title }}">{{ _("Overdue tasks") }}</h3>
+	{% if overdue.rows %}
+	<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
+		<tr>
+			<th style="{{ head }}">{{ _("Task") }}</th>
+			<th style="{{ head }}">{{ _("Assigned to") }}</th>
+			<th style="{{ head }}text-align:right;">{{ _("Days late") }}</th>
+		</tr>
+		{% for row in overdue.rows %}
+		<tr>
+			<td style="{{ cell }}"><a href="{{ row.url | e }}" style="color:#1d4ed8;">{{ (row.title or row.name) | e }}</a></td>
+			<td style="{{ cell }}">{{ (row.who or _("Nobody")) | e }}</td>
+			<td style="{{ cell }}text-align:right;">{{ row.age_days }}</td>
+		</tr>
+		{% endfor %}
+	</table>
+	{% if overdue.more > 0 %}<p style="margin:6px 8px;font-size:12px;color:#6b7280;">{{ _("and {0} more").format(overdue.more) }}</p>{% endif %}
+	{% else %}
+	<p style="margin:0 8px;font-size:13px;">{{ _("No overdue tasks.") }}</p>
+	{% endif %}
+
+	<h3 style="{{ title }}">{{ _("Open IT projects") }}</h3>
+	{% if projects.rows %}
+	<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
+		<tr>
+			<th style="{{ head }}">{{ _("Project") }}</th>
+			<th style="{{ head }}text-align:right;">{{ _("Progress") }}</th>
+			<th style="{{ head }}text-align:right;">{{ _("IT tasks done") }}</th>
+			<th style="{{ head }}text-align:right;">{{ _("Ends") }}</th>
+		</tr>
+		{% for row in projects.rows %}
+		<tr>
+			<td style="{{ cell }}"><a href="{{ row.url | e }}" style="color:#1d4ed8;">{{ (row.project_name or row.name) | e }}</a></td>
+			<td style="{{ cell }}text-align:right;">{{ row.percent_complete }}%</td>
+			<td style="{{ cell }}text-align:right;">{{ row.done }} / {{ row.tasks }}</td>
+			<td style="{{ cell }}text-align:right;white-space:nowrap;">{{ frappe.utils.formatdate(row.expected_end_date, "d MMM yyyy") if row.expected_end_date else "-" }}</td>
+		</tr>
+		{% endfor %}
+	</table>
+	{% if projects.more > 0 %}<p style="margin:6px 8px;font-size:12px;color:#6b7280;">{{ _("and {0} more").format(projects.more) }}</p>{% endif %}
+	{% else %}
+	<p style="margin:0 8px;font-size:13px;">{{ _("No open IT projects.") }}</p>
+	{% endif %}
+
+	<p style="margin:24px 0 0;font-size:13px;"><a href="{{ page_url | e }}" style="color:#1d4ed8;">{{ _("Open the IT Staff Performance dashboard") }}</a></p>
+</div>

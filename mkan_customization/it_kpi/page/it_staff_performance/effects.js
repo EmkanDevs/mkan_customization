@@ -4,15 +4,13 @@
 //   up from 0.
 // - A card drawn again with a new number, after a live update or a filter change, counts from the old number to the
 //   new one. A card with the same number does not move.
-// - A red Needs Attention card with a count above 0 has a soft ring around its icon.
-// - A card tilts toward the mouse, with a soft light where the mouse is.
+// - A red Needs Attention card whose count changed, and is above 0, gets a soft ring around its icon.
 // It watches the page for new cards, so every tab gets the same effects. People who ask for less motion see the
-// final numbers at once, and nothing tilts.
+// final numbers at once.
 
 const IT_COUNT_MS = 800;
 const IT_RISE_STEP_MS = 45; // delay between one card and the next as they rise in
 const IT_RISE_MAX = 12; // cards after this many rise together
-const IT_TILT_DEG = 6; // how far a card tilts at its edge
 
 class ItEffects {
 	constructor($root) {
@@ -20,25 +18,6 @@ class ItEffects {
 		this.values = {}; // "tab|title#n" -> the number last shown
 		this.still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 		new MutationObserver(() => this.schedule()).observe($root[0], { childList: true, subtree: true });
-		if (!this.still) this.bind_tilt();
-	}
-
-	bind_tilt() {
-		this.$root.on("mousemove", ".kpi-stat", (e) => {
-			const card = e.currentTarget;
-			const box = card.getBoundingClientRect();
-			const x = (e.clientX - box.left) / box.width - 0.5;
-			const y = (e.clientY - box.top) / box.height - 0.5;
-			card.classList.add("it-tilt");
-			card.style.transform = `perspective(700px) rotateX(${(-y * IT_TILT_DEG).toFixed(2)}deg) `
-				+ `rotateY(${(x * IT_TILT_DEG).toFixed(2)}deg) translateY(-3px)`;
-			card.style.setProperty("--it-mx", `${Math.round((x + 0.5) * 100)}%`);
-			card.style.setProperty("--it-my", `${Math.round((y + 0.5) * 100)}%`);
-		});
-		this.$root.on("mouseleave", ".kpi-stat", (e) => {
-			e.currentTarget.classList.remove("it-tilt");
-			e.currentTarget.style.transform = "";
-		});
 	}
 
 	// Many nodes change in one draw. Look at the cards once, after the draw.
@@ -66,7 +45,7 @@ class ItEffects {
 			$value.attr("data-final", text);
 			const before = this.values[full];
 			this.values[full] = text;
-			this.mark_alert(card, text);
+			this.mark_alert(card, text, before !== text);
 			if (this.still) return;
 			if (before === undefined) {
 				$(card).addClass("it-rise").css("animation-delay", `${Math.min($(card).index(), IT_RISE_MAX) * IT_RISE_STEP_MS}ms`);
@@ -78,10 +57,10 @@ class ItEffects {
 		});
 	}
 
-	mark_alert(card, text) {
+	mark_alert(card, text, changed) {
 		const red = $(card).hasClass("kpi-red") && $(card).closest(".kpi-tab-attention").length > 0;
 		const value = ItEffects.parse(text);
-		$(card).toggleClass("it-alert", red && !!value && value.number > 0);
+		$(card).toggleClass("it-alert", changed && red && !!value && value.number > 0);
 	}
 
 	// "1,234", "40.5%" or "3.2 days" as {number, decimals, suffix}. Anything else (like "-") is null.

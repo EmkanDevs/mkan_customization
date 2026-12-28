@@ -9,10 +9,14 @@ class ItPerformance {
 		this.on_pick_user = on_pick_user;
 		this.on_drill = on_drill;
 		this.$root = $(`
-			<div class="kpi-box">
-				<div class="kpi-box-title">${__("IT Staff Performance Report")}</div>
-				<div class="kpi-scroll it-staff"></div>
+			<div>
+				<div class="it-workload-slot"></div>
+				<div class="kpi-box">
+					<div class="kpi-box-title">${__("IT Staff Performance Report")}</div>
+					<div class="kpi-scroll it-staff"></div>
+				</div>
 			</div>`).appendTo(parent);
+		this.workload = new ItWorkload({ parent: this.$root.find(".it-workload-slot") });
 		this.$root.on("click", ".it-pick", (e) => this.on_pick_user($(e.currentTarget).data("user")));
 		this.$root.on("click", "[data-drill]", (e) => this.on_drill(ItUi.read_drill(e.currentTarget)));
 	}
@@ -29,6 +33,7 @@ class ItPerformance {
 	}
 
 	render(staff, team) {
+		this.workload.render(staff);
 		const head = [["IT User"], ["Tickets Assigned", true, "Tickets raised in the period and assigned to the person."],
 			["Tickets Closed", true, "Assigned tickets closed in the period."], ["Tickets Open", true, "Assigned tickets still open now."],
 			["Avg Days to Close", true, "Average days from raised to closed, for tickets closed in the period."],

@@ -51,18 +51,21 @@ def names(ctx):
 
 
 def breakdown(ctx):
-	"""One row per company with its tickets, tasks and SIMs, for the By Company block."""
+	"""One row per company with its tickets, tasks and SIMs, for the By Company block. CPC comes first, and only under All."""
 	from mkan_customization.it_kpi.inventory import Sims
 	from mkan_customization.it_kpi.tasks import Tasks
 	from mkan_customization.it_kpi.tickets import Tickets
 
-	merged = {}
+	merged = {CPC: {"company": CPC}}
 	for key, source in (("tickets", Tickets(ctx)), ("tasks", Tasks(ctx)), ("sims", Sims(ctx))):
 		for company, counts in source.by_company().items():
+			company = company or CPC
 			merged.setdefault(company, {"company": company})[key] = counts
+	if ctx["filters"].get("company_scope") == NON_CPC:
+		del merged[CPC]
 	rows = list(merged.values())
 	for row in rows:
 		row.setdefault("tickets", {"raised": 0, "closed": 0, "open_now": 0})
 		row.setdefault("tasks", {"started": 0, "done": 0, "open_now": 0, "overdue": 0})
 		row.setdefault("sims", {"total": 0, "added": 0, "in_use": 0})
-	return sorted(rows, key=lambda r: r["company"].lower())
+	return sorted(rows, key=lambda r: (r["company"] != CPC, r["company"].lower()))

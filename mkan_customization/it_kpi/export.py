@@ -62,7 +62,7 @@ class SheetWriter:
 		self._sheet("Summary", head, [[r["full_name"], *[r[k] for k in keys]] for r in staff])
 
 	def companies(self):
-		"""Non-CPC companies. Left out when the page shows CPC only."""
+		"""One row per company, CPC included under All. Left out when the page shows CPC only."""
 		if self.ctx["filters"].company_scope == company.CPC:
 			return
 		head = ["Company", "Tickets Raised", "Tickets Closed", "Tickets Open", "Tasks Started", "Tasks Done",

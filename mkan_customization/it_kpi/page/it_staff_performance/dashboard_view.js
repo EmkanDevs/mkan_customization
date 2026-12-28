@@ -102,7 +102,7 @@ class ItDashboard {
 		});
 	}
 
-	// The By Company table only shows when the page includes non-CPC work. It lists every non-CPC company, with the picked one marked.
+	// The By Company table only shows when the page includes non-CPC work. All lists CPC first, then every other company. Non-CPC leaves CPC out and marks the picked one.
 	load_companies({ company_scope, company }, token) {
 		const $box = this.$root.find(".it-companies-box");
 		$box.toggle(company_scope !== "CPC");
@@ -146,7 +146,7 @@ class ItDashboard {
 	}
 
 	render(data, team = null) {
-		this.render_cards(data.cards, team);
+		this.render_cards(data, team);
 		this.render_type_bars(data.cards);
 		this.render_trend(data.trend);
 	}
@@ -170,20 +170,22 @@ class ItDashboard {
 		this.$root.find(".it-type-bars").html(html);
 	}
 
-	render_cards(c, team) {
+	render_cards({ cards: c, trends, compared_with }, team) {
 		const to = (tab, scope) => ({ tab, scope });
 		// Assets are not split by company, so say so when the page is not on CPC only.
 		const asset_note = (text) => (ItFilters.company_scope === "CPC" ? text : `${text}, CPC only`);
 		// The line under a card: what the average team member has. Totals have no average.
 		const mean = (key) => ItUi.team_line(team && team[key], team && team.size);
+		// More closed or done is good. More raised, started or added is neither, so it stays grey.
+		const trend = (key, more_is_good = false) => ItUi.trend(c[key], trends[key], compared_with, more_is_good);
 		this.$root.find(".it-summary").html([
-			ItUi.stat("Tickets Raised", c.tickets_raised, "Requested in the period", "blue", to("tickets", "raised"), mean("tickets_assigned")),
-			ItUi.stat("Tickets Closed", c.tickets_closed, "Closed in the period", "green", to("tickets", "closed"), mean("tickets_closed")),
-			ItUi.stat("Tasks Started", c.tasks_started, "Planned or created in the period", "purple", to("tasks", "started"), mean("tasks_assigned")),
-			ItUi.stat("Tasks Done", c.tasks_done, "Completed in the period", "purple", to("tasks", "done"), mean("tasks_done")),
-			ItUi.stat("Assets Added", c.assets_added, asset_note("In the selected period"), "amber", to("assets", "added"), mean("assets_added")),
+			ItUi.stat("Tickets Raised", c.tickets_raised, "Requested in the period", "blue", to("tickets", "raised"), trend("tickets_raised") + mean("tickets_assigned")),
+			ItUi.stat("Tickets Closed", c.tickets_closed, "Closed in the period", "green", to("tickets", "closed"), trend("tickets_closed", true) + mean("tickets_closed")),
+			ItUi.stat("Tasks Started", c.tasks_started, "Planned or created in the period", "purple", to("tasks", "started"), trend("tasks_started") + mean("tasks_assigned")),
+			ItUi.stat("Tasks Done", c.tasks_done, "Completed in the period", "purple", to("tasks", "done"), trend("tasks_done", true) + mean("tasks_done")),
+			ItUi.stat("Assets Added", c.assets_added, asset_note("In the selected period"), "amber", to("assets", "added"), trend("assets_added") + mean("assets_added")),
 			ItUi.stat("Total IT Assets", c.assets_total, asset_note("All records"), "navy", to("assets", "all")),
-			ItUi.stat("SIMs Added", c.sims_added, "In the selected period", "teal", to("sims", "added"), mean("sims_added")),
+			ItUi.stat("SIMs Added", c.sims_added, "In the selected period", "teal", to("sims", "added"), trend("sims_added") + mean("sims_added")),
 			ItUi.stat("Total SIMs", c.sims_total, "All records", "navy", to("sims", "all")),
 		].join(""));
 	}

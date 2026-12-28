@@ -7,6 +7,7 @@ try {
 {% include "mkan_customization/it_kpi/page/it_staff_performance/widgets.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/effects.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/dashboard_view.js" %}
+{% include "mkan_customization/it_kpi/page/it_staff_performance/workload_view.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/performance_view.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/inventory_view.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/side_panel.js" %}
@@ -15,6 +16,8 @@ try {
 {% include "mkan_customization/it_kpi/page/it_staff_performance/tickets_view.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/tasks_view.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/projects_view.js" %}
+{% include "mkan_customization/it_kpi/page/it_staff_performance/tv_mode.js" %}
+{% include "mkan_customization/it_kpi/page/it_staff_performance/theme.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/todo_view.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/score_history.js" %}
 {% include "mkan_customization/it_kpi/page/it_staff_performance/evaluations_view.js" %}
@@ -47,12 +50,14 @@ const IT_LIVE_QUIET_MS = 4000;
 const IT_LIVE_MARK_MS = 4000;
 
 frappe.pages["it-staff-performance"].on_page_load = function (wrapper) {
-	frappe.xcall(IT_API + "get_page_context").then((context) => new ItPage(wrapper, context));
+	const theme = new ItTheme(wrapper); // before the first call, so a dark page does not open white
+	frappe.xcall(IT_API + "get_page_context").then((context) => new ItPage(wrapper, context, theme));
 };
 
 class ItPage {
-	constructor(wrapper, context) {
+	constructor(wrapper, context, theme) {
 		this.context = context;
+		this.theme = theme;
 		this.tab = ItPage.tab_in_address();
 		this.loaded = {};
 		this.pending = null; // a click on the Dashboard waiting for its tab to load
@@ -70,11 +75,28 @@ class ItPage {
 		});
 		this.panel = new ItSidePanel();
 		this.build_views();
+		this.build_tv();
 		this.build_view_menu();
 		this.page.set_primary_action(__("Export All to Excel"), () => this.export_excel(), "es-line-download");
+		this.theme.add_button(this.page.icon_group.removeClass("hide"), "icon-btn");
 		this.show_tab(this.tab, false);
 		this.apply_view().then(() => this.refresh());
 		this.setup_live();
+		if (this.tab === IT_TV_TAB && ItTvMode.in_address()) this.tv.enter();
+	}
+
+	build_tv() {
+		this.tv = new ItTvMode({
+			$page: this.$body,
+			summary: () => this.filters.summary(),
+			reload: () => {
+				if (!this.filters.is_valid()) return;
+				this.quiet_until = performance.now() + IT_LIVE_QUIET_MS;
+				this.views[IT_TV_TAB].live();
+			},
+			on_layout: () => this.views[IT_TV_TAB].changes.scroll.refresh(),
+		});
+		this.theme.add_button(this.tv.$bar, "btn-sm").insertBefore(this.tv.$bar.find(".it-tv-full"));
 	}
 
 	// The server publishes IT_LIVE_EVENT through the websocket when a ticket, task, SIM or asset changes
@@ -133,8 +155,11 @@ class ItPage {
 
 	show_live_state() {
 		const socket = frappe.realtime.socket;
-		if (!socket || !socket.connected) return this.page.set_indicator(__("Offline"), "gray");
-		this.page.set_indicator(this.updated_at ? __("Live, updated {0}", [this.updated_at]) : __("Live"), "green");
+		const online = !!socket && socket.connected;
+		const live = this.updated_at ? __("Live, updated {0}", [this.updated_at]) : __("Live");
+		const state = online ? [live, "green"] : [__("Offline"), "gray"];
+		this.page.set_indicator(...state);
+		this.tv.show_state(...state);
 	}
 
 	quiet() {
@@ -416,6 +441,7 @@ class ItPage {
 		IT_TABS.forEach(([k]) => this.$body.find(`.kpi-tab-${k}`).toggle(k === key));
 		ItPage.replay(this.$body.find(`.kpi-tab-${key}`), "it-tab-in"); // the tab slides in
 		this.tab = key;
+		if (key !== IT_TV_TAB) this.tv.exit();
 		ItPage.keep_tab_in_address(key);
 		if (load) this.load_tab();
 	}

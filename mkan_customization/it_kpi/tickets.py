@@ -190,12 +190,12 @@ class Tickets:
 		return company.condition("x.company", self.filters)
 
 	def by_company(self):
-		"""Map company to its counts. Ignores the scope switch, so every company stays visible."""
+		"""Map company to its counts, None being CPC. Ignores the scope switch, so every company stays visible."""
 		rows = frappe.db.sql(
 			f"""
 			SELECT x.company, SUM({RAISED_IN}) AS raised, SUM({CLOSED_IN}) AS closed, SUM({IS_OPEN}) AS open_now
 			FROM ({BASE}) x
-			WHERE x.company IS NOT NULL AND {self.who_sql()}
+			WHERE {self.who_sql()}
 			GROUP BY x.company
 			""",
 			self.params,

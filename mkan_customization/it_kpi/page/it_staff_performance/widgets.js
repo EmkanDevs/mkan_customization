@@ -146,6 +146,16 @@ class ItUi {
 		return `<div class="it-team" title="${ItUi.esc(tip)}">${__("Team average")}: <b>${average}</b></div>`;
 	}
 
+	// "↑ 12% (was 25)" under a card. `change` is {before, percent} from the server (it_kpi/comparison.py).
+	static trend(now, { before, percent }, [from_date, to_date], more_is_good) {
+		const tip = __("Compared with {0} to {1}", [ItUi.date(from_date), ItUi.date(to_date)]);
+		if (now === before) return `<div class="it-change" title="${tip}">${__("Same as before")} (${before})</div>`;
+		const up = now > before;
+		const tone = more_is_good ? (up ? "it-change-good" : "it-change-bad") : "";
+		const size = percent == null ? "" : ` ${Math.abs(percent).toLocaleString()}%`;
+		return `<div class="it-change" title="${tip}"><b class="${tone}">${up ? "&uarr;" : "&darr;"}${size}</b> (${__("was {0}", [before.toLocaleString()])})</div>`;
+	}
+
 	// A small "?" that explains a number. Hover shows it, a tap shows it as an alert (see the page).
 	static hint(text) {
 		return text ? ` <span class="it-hint" tabindex="0" title="${ItUi.esc(__(text))}">?</span>` : "";

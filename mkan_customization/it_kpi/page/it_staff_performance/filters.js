@@ -139,6 +139,16 @@ class ItFilters {
 		this.$root.siblings(".it-chips").html(html);
 	}
 
+	// The period and the filters that are set, as one line of text (TV mode hides the filter bar).
+	summary() {
+		const { from_date, to_date } = this.range();
+		const parts = [`${this.fmt(from_date)} ${__("to")} ${this.fmt(to_date)}`];
+		if (this.value("it_user")) parts.push(this.value("it_user"));
+		["project", "location", "company"].forEach((key) => this.value(key) && parts.push(this.value(key)));
+		if (this.value("company_scope") !== IT_DEFAULT_SCOPE) parts.push(__(this.value("company_scope")));
+		return parts.join(", ");
+	}
+
 	clear_one(key) {
 		const cleared = {
 			period: { period: "This Month", from_date: "", to_date: "" },
@@ -152,7 +162,8 @@ class ItFilters {
 
 	// Open one company from the By Company table.
 	pick_company(name) {
-		this.set_silently({ company_scope: "Non-CPC", company: name }).then(() => {
+		const picked = name === "CPC" ? { company_scope: "CPC", company: "" } : { company_scope: "Non-CPC", company: name };
+		this.set_silently(picked).then(() => {
 			this.sync_ui();
 			this.on_change();
 		});
@@ -223,6 +234,7 @@ class ItFilters {
 	get_values() {
 		return {
 			...this.range(),
+			period: this.value("period"), // the server compares a month with the month before (comparison.py)
 			it_user: this.value("it_user") || null,
 			project: this.value("project") || null,
 			location: this.value("location") || null,

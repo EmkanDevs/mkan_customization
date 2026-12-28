@@ -206,14 +206,14 @@ class Sims(Inventory):
 	company_expr = f"(CASE WHEN t.custom_not_under_cpc = 1 THEN COALESCE(NULLIF(t.custom_supplier_name, ''), NULLIF(t.custom_supplier, ''), '{company.OTHER}') END)"
 
 	def by_company(self):
-		"""Map company to its SIM counts. Ignores the scope switch, so every company stays visible."""
+		"""Map company to its SIM counts, None being CPC. Ignores the scope switch, so every company stays visible."""
 		rows = frappe.db.sql(
 			f"""
 			SELECT {self.company_expr} AS company, COUNT(*) AS total,
 				SUM({IN_PERIOD} AND t.owner IN %(users)s) AS added,
 				SUM(t.status = 'In Use') AS in_use
 			FROM `tabSIM Management` t
-			WHERE t.custom_not_under_cpc = 1{self.base_filter_sql}
+			WHERE 1 = 1{self.base_filter_sql}
 			GROUP BY company
 			""",
 			self.params,

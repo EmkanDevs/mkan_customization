@@ -325,6 +325,11 @@ for _doctype in ("Helpdesk Request", "Request New SIM", "SIM Management", "IT As
 # ---------------
 
 scheduler_events = {
+    "cron": {
+        "0 7 * * *": [
+            "mkan_customization.it_kpi.weekly_email.send_if_due"
+        ]
+    },
     "hourly": [
         "mkan_customization.mkan_customization.doctype.helpdesk_request.helpdesk_request.check_and_close_timeout_tickets"
     ],
