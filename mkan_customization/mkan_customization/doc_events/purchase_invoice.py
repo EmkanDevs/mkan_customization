@@ -220,7 +220,8 @@ def update_direct_purchase_invoice_ordered_qty(doc):
 		update_ordered_qty_from_purchase_invoice(blanket_order)
 
 
-@frappe.whitelist()
-def repair_direct_purchase_invoice_blanket_order_links(purchase_invoice):
+@frappe.whitelist(methods=["POST"])
+def repair_direct_purchase_invoice_blanket_order_links(purchase_invoice: str):
 	doc = frappe.get_doc("Purchase Invoice", purchase_invoice)
+	doc.check_permission("write")
 	update_direct_purchase_invoice_ordered_qty(doc)

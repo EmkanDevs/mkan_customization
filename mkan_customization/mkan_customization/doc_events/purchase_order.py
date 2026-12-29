@@ -2,6 +2,8 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
+from mkan_customization.mkan_customization.access import has_role_permission, is_desk_user
+
 
 def after_insert(self, method):
     self.custom_bid_tabulation_check = 1
@@ -123,17 +125,34 @@ def validate_rates_against_bid_tabulation(doc):
     return mismatches
 
 
-@frappe.whitelist()
-def check_rate_mismatch(doc):
+def check_rate_access(doc: dict):
+    """Allow Purchase Order readers, and users who were shared this saved Purchase Order."""
+    if is_desk_user():
+        if has_role_permission("Purchase Order"):
+            return
 
+        saved = frappe.db.get_value("Purchase Order", str(doc.get("name")), ["name", "bid_tabulation"], as_dict=True)
+        if (
+            saved
+            and saved.bid_tabulation == doc.get("bid_tabulation")
+            and frappe.has_permission("Purchase Order", "read", doc=saved.name)
+        ):
+            return
+
+    frappe.throw(_("Not permitted to view supplier rates"), frappe.PermissionError)
+
+
+@frappe.whitelist()
+def check_rate_mismatch(doc: str | dict):
     doc = frappe.parse_json(doc)
+    check_rate_access(doc)
 
     if not doc.get("bid_tabulation"):
         return []
 
     sq_name = frappe.db.get_value(
         "Bid Tabulation Discussion",
-        doc.get("bid_tabulation"),
+        str(doc.get("bid_tabulation")),
         "supplier_quotation"
     )
 

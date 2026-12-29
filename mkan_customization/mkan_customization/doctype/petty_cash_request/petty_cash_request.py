@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import frappe
+from frappe import _
 from frappe.model.document import Document
 from frappe.model.mapper import get_mapped_doc
 
@@ -48,7 +49,11 @@ def make_expense_claim(source_name, target_doc=None):
 
 
 @frappe.whitelist()
-def fetch_purchaseorder_and_expenseclaim_details(petty_cash_request):
+def fetch_purchaseorder_and_expenseclaim_details(petty_cash_request: str):
+    # The form also calls this for a new request that is not saved yet, which has nothing linked
+    if frappe.db.exists("Petty Cash Request", petty_cash_request):
+        frappe.has_permission("Petty Cash Request", "read", doc=petty_cash_request, throw=True)
+
     purchase_receipt = frappe.get_all(
         "Purchase Receipt",
         filters={"petty_cash_request": petty_cash_request, "docstatus": 1},
@@ -124,27 +129,37 @@ def fetch_purchaseorder_and_expenseclaim_details(petty_cash_request):
     return html_content
 
 
-@frappe.whitelist()
-def set_petty_cash(data, purchase_receipts):
-    if isinstance(purchase_receipts, str):
-        import json
-        purchase_receipts = json.loads(purchase_receipts)
-        
-    for receipt_name in purchase_receipts:
-        if frappe.db.exists("Purchase Receipt",receipt_name):
-            doc = frappe.get_doc("Purchase Receipt", receipt_name)
-            doc.db_set("petty_cash_request", data,update_modified=False)
-            
-@frappe.whitelist()
-def clear_petty_cash_request(purchase_receipt):
-    try:
-        # frappe.throw(str(purchase_receipt))
-        frappe.db.set_value("Purchase Receipt", purchase_receipt, "petty_cash_request", "")
-        # frappe.db.commit()  # Ensure the change is saved in the database
-        return "success"
-    except Exception as e:
-        frappe.log_error(f"Error clearing petty_cash_request: {str(e)}")
-        return "error"
+@frappe.whitelist(methods=["POST"])
+def set_petty_cash(data: str, purchase_receipts: str | list):
+    """Link submitted Purchase Receipts to the Petty Cash Request named in `data`.
+
+    Petty Cash Requesters only have read access on Purchase Receipt, so the write check is on the request.
+    """
+    frappe.get_doc("Petty Cash Request", data).check_permission("write")
+
+    for receipt_name in frappe.parse_json(purchase_receipts):
+        receipt = frappe.get_doc("Purchase Receipt", str(receipt_name))
+        receipt.check_permission("read")
+        if receipt.docstatus != 1:
+            frappe.throw(_("Purchase Receipt {0} is not submitted.").format(receipt.name))
+        if receipt.petty_cash_request and receipt.petty_cash_request != data:
+            frappe.throw(
+                _("Purchase Receipt {0} is already linked to Petty Cash Request {1}.").format(
+                    receipt.name, receipt.petty_cash_request
+                )
+            )
+        receipt.db_set("petty_cash_request", data, update_modified=False)
+
+
+@frappe.whitelist(methods=["POST"])
+def clear_petty_cash_request(purchase_receipt: str):
+    """Unlink a Purchase Receipt from its Petty Cash Request. Needs write access on that request."""
+    receipt = frappe.get_doc("Purchase Receipt", purchase_receipt)
+    receipt.check_permission("read")
+    if receipt.petty_cash_request:
+        frappe.get_doc("Petty Cash Request", receipt.petty_cash_request).check_permission("write")
+        receipt.db_set("petty_cash_request", "")
+    return "success"
 
 
 # from mkan_customization.api import send_email_on_state_change

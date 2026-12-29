@@ -1,9 +1,16 @@
 import frappe
+from frappe import _
+from frappe.desk.reportview import build_match_conditions
+
+from mkan_customization.mkan_customization.access import has_role_permission, is_desk_user
 
 
 @frappe.whitelist()
-def get_dashboard_data(filters=None):
-    frappe.has_permission("Purchase Order", "read", throw=True)
+def get_dashboard_data(filters: str | dict | None = None):
+    # A role must give the read right. A few shared Purchase Orders must not open the figures of all orders.
+    if not is_desk_user() or not has_role_permission("Purchase Order"):
+        frappe.throw(_("Not permitted to view purchase data"), frappe.PermissionError)
+
     filters = frappe.parse_json(filters) if filters else {}
 
     return {
@@ -301,7 +308,7 @@ def get_purchase_orders(filters):
 
 
 def get_conditions(filters):
-    conditions = ""
+    conditions = get_user_permission_condition()
 
     if filters.get("company"):
         conditions += " AND po.company = %(company)s"
@@ -335,3 +342,9 @@ def get_conditions(filters):
         conditions += " AND po.owner = %(owner)s"
 
     return conditions
+
+
+def get_user_permission_condition():
+    """Limit the figures to the orders the user sees in the Purchase Order list."""
+    match = build_match_conditions("Purchase Order")
+    return f" AND ({match.replace('`tabPurchase Order`', 'po')})" if match else ""

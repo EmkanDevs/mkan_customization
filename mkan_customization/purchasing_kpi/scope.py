@@ -9,6 +9,8 @@ from frappe import _
 from frappe.utils import date_diff, getdate, nowdate
 from frappe.utils.caching import request_cache
 
+from mkan_customization.mkan_customization.access import check_page_access
+
 # ERPNext roles gate the page. Change them here only.
 # Every role that can open the page sees the whole team and may pick any Buyer (client request, Dec 2026).
 # "View as Purchase User" narrows anyone to their own records. Only EVALUATOR_ROLES may evaluate and see other people's evaluations.
@@ -101,6 +103,7 @@ def _team():
 @frappe.whitelist()
 def get_team_users_query(doctype, txt, searchfield, start, page_len, filters, as_dict=False):
 	"""Link query for the Buyer filter."""
+	check_page_access("purchasing-staff-performance")
 	return frappe.db.sql(
 		f"""
 		SELECT u.name, u.full_name

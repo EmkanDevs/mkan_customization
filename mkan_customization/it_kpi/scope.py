@@ -54,6 +54,7 @@ def it_departments():
 @frappe.whitelist()
 def get_it_users_query(doctype, txt, searchfield, start, page_len, filters, as_dict=False):
 	"""Link query for the IT user filter: the IT team (see `it_team`)."""
+	check_page_access()
 	return frappe.db.sql(
 		f"""
 		SELECT u.name, u.full_name

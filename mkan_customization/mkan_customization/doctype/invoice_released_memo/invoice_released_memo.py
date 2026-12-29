@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import frappe
+from frappe import _
 from frappe.model.document import Document
 
 
@@ -15,6 +16,7 @@ class InvoicereleasedMemo(Document):
 
 @frappe.whitelist()
 def get_matching_work_progress_reports(doctype, txt, searchfield, start, page_len, filters):
+	frappe.has_permission("Invoice released Memo", "read", throw=True)
 	if not filters:
 		return []
 
@@ -32,22 +34,33 @@ def get_matching_work_progress_reports(doctype, txt, searchfield, start, page_le
 		"project_sub_contracts": filters.get("project_sub_contracts"),
 		"txt": "%" + txt + "%"
 	})
-	
-import frappe
 
-@frappe.whitelist()
-def set_work_progress_report(invoice_name, work_progress_report):
-	# Basic validation
-	if not invoice_name or not work_progress_report:
-		frappe.throw("Both invoice name and work progress report are required.")
 
-	# Direct DB update, bypassing standard validation
-	frappe.db.set_value(
-		"Invoice released Memo",     
-		invoice_name,                
-		"work_progress_report",    
-		work_progress_report,        
-		update_modified=False      
+@frappe.whitelist(methods=["POST"])
+def set_work_progress_report(invoice_name: str, work_progress_report: str):
+	"""Connect a Work Progress Report to a submitted memo.
+
+	Projects Managers can write the memo but cannot read Work Progress Report, so the report is not
+	permission checked. It must match the memo instead, by the same rule as the picker.
+	"""
+	memo = frappe.get_doc("Invoice released Memo", invoice_name)
+	memo.check_permission("write")
+
+	matches = memo.project_no and memo.vendor and memo.project_sub_contracts and frappe.db.exists(
+		"Work Progress Report",
+		{
+			"name": str(work_progress_report),
+			"project": memo.project_no,
+			"sub_contractor": memo.vendor,
+			"project_sub_contracts": memo.project_sub_contracts,
+		},
 	)
-	# frappe.db.commit()
-	return "Work Progress Report set successfully."
+	if not matches:
+		frappe.throw(
+			_("Work Progress Report {0} does not match the project, vendor and sub-contract of this memo.").format(
+				work_progress_report
+			)
+		)
+
+	memo.db_set("work_progress_report", work_progress_report, update_modified=False)
+	return _("Work Progress Report set successfully.")

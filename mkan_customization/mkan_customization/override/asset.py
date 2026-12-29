@@ -333,7 +333,7 @@ def get_asset_department(asset_name):
 	return res[0].get("department") if res else frappe.db.get_value("Asset", asset_name, "department")
 
 @frappe.whitelist()
-def make_asset_movement(assets, purpose=None):
+def make_asset_movement(assets: str | list, purpose: str | None = None):
 	import json
 
 	if isinstance(assets, str):
@@ -345,7 +345,8 @@ def make_asset_movement(assets, purpose=None):
 	asset_movement = frappe.new_doc("Asset Movement")
 	asset_movement.quantity = len(assets)
 	for asset in assets:
-		asset_doc = frappe.get_doc("Asset", asset.get("name"))
+		asset_doc = frappe.get_doc("Asset", str(asset.get("name")))
+		asset_doc.check_permission("read")
 		asset_movement.company = asset_doc.get("company")
 		row = {
 			"asset": asset_doc.get("name"),

@@ -2,6 +2,7 @@ import frappe
 import json
 from frappe import _
 from frappe.model.document import Document
+from mkan_customization.mkan_customization.access import is_desk_user
 from mkan_customization.mkan_customization.override import assign_to
 from frappe.utils import get_fullname, get_url_to_form
 
@@ -89,7 +90,7 @@ class UserRoleRequest(Document):
 		for row in self.role_request_details:
 			if row.requested_role and not row.role_owners:
 				# Fetch role owners for this role
-				owners = get_owners_for_role(row.requested_role)
+				owners = find_owners_for_role(row.requested_role)
 				if owners:
 					# Assign the first owner (or you can modify to assign all)
 					row.role_owners = owners[0] if owners else ""
@@ -343,8 +344,18 @@ def send_role_owner_notification(doc, role_owner, roles):
 		message=message
 	)
 
+def check_approver_list_access():
+	"""Only people who work with role or deactivation requests may list approvers and role owners."""
+	if not is_desk_user() or not (
+		frappe.has_permission("User Role Request", "read")
+		or frappe.has_permission("User Deactivate Access", "read")
+	):
+		frappe.throw(_("Not permitted to view approvers"), frappe.PermissionError)
+
+
 @frappe.whitelist()
-def get_role_owners(roles):
+def get_role_owners(roles: str | list | None = None):
+	check_approver_list_access()
 	if isinstance(roles, str):
 		roles = json.loads(roles)
 
@@ -376,7 +387,12 @@ def get_role_owners(roles):
 	return valid_owners
 
 @frappe.whitelist()
-def get_owners_for_role(role):
+def get_owners_for_role(role: str | None = None):
+	check_approver_list_access()
+	return find_owners_for_role(role)
+
+
+def find_owners_for_role(role):
 	"""
 	Fetch owners for a single role from the Single Doctype 'Role Allotment'.
 	Returns a list of owner names.
@@ -417,6 +433,7 @@ def get_all_approvers():
 	"""
 	Fetch all users who have the 'Approver' role.
 	"""
+	check_approver_list_access()
 	approvers = frappe.get_all(
 		"Has Role",
 		filters={"role": "Approver"},
@@ -433,7 +450,7 @@ def fetch_role_owners_for_doc(docname):
 	
 	for row in doc.role_request_details:
 		if row.requested_role and not row.role_owners:
-			owners = get_owners_for_role(row.requested_role)
+			owners = find_owners_for_role(row.requested_role)
 			if owners:
 				row.role_owners = owners[0]  # Assign first owner
 	

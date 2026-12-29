@@ -44,7 +44,7 @@ def on_cancel(self,method):
     self.db_set("petty_cash_request",None)
 
 @frappe.whitelist()
-def make_purchase_receipt_from_multiple_mr(material_requests, supplier):
+def make_purchase_receipt_from_multiple_mr(material_requests: str | list, supplier: str | None = None):
     """
     Create Purchase Receipt items from multiple Material Requests
     Args:
@@ -63,7 +63,8 @@ def make_purchase_receipt_from_multiple_mr(material_requests, supplier):
     
 def get_material_request_items(material_request, supplier):
     """Fetch items from a single Material Request"""
-    mr_doc = frappe.get_doc("Material Request", material_request)
+    mr_doc = frappe.get_doc("Material Request", str(material_request))
+    mr_doc.check_permission("read")
     items = []
     
     for d in mr_doc.items:

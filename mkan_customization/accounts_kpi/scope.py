@@ -9,6 +9,8 @@ from frappe import _
 from frappe.utils import date_diff, getdate, nowdate
 from frappe.utils.caching import request_cache
 
+from mkan_customization.mkan_customization.access import check_page_access
+
 # Standard ERPNext roles gate the page. Change them here only.
 STAFF_ROLE = "Accounts User"
 MANAGER_ROLE = "Accounts Manager"
@@ -87,6 +89,7 @@ def _team():
 @frappe.whitelist()
 def get_team_users_query(doctype, txt, searchfield, start, page_len, filters, as_dict=False):
 	"""Link query for the Accountant filter."""
+	check_page_access("accounts-staff-performance")
 	return frappe.db.sql(
 		f"""
 		SELECT u.name, u.full_name

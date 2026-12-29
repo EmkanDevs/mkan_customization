@@ -1,4 +1,5 @@
 import frappe
+from frappe import _
 from frappe.model.document import Document
 from frappe.utils import add_days, nowdate
 from frappe.model.mapper import get_mapped_doc
@@ -12,15 +13,21 @@ class ProjectSubContracts(Document):
         ]
         if version_0_items:
             supplier = self.party_name
-            create_po(version_0_items, supplier, self.project, self.name, 0)
+            # Submitting the contract is the approval, the submitter may not have Purchase Order rights
+            create_po(version_0_items, supplier, self.project, self.name, 0, ignore_permissions=True)
     
     
 
-@frappe.whitelist()
-def create_multiple_purchase_orders(docname, version, supplier=None):
+@frappe.whitelist(methods=["POST"])
+def create_multiple_purchase_orders(docname: str, version: str | int, supplier: str | None = None):
+    doc = frappe.get_doc("Project Sub-Contracts", docname)
+    doc.check_permission("read")
+    frappe.has_permission("Purchase Order", "create", throw=True)
+    if doc.docstatus != 1:
+        frappe.throw(_("Submit the Project Sub-Contract before creating a Purchase Order."))
+
     try:
         version = str(version).strip()
-        doc = frappe.get_doc("Project Sub-Contracts", docname)
 
         if not supplier:
             supplier = doc.party_name
@@ -53,7 +60,7 @@ def create_multiple_purchase_orders(docname, version, supplier=None):
         frappe.log_error(frappe.get_traceback(), "PO Creation Failed")
         raise e
 
-def create_po(item_codes, supplier, project, name, version):
+def create_po(item_codes, supplier, project, name, version, ignore_permissions=False):
     po = frappe.new_doc("Purchase Order")
     po.supplier = supplier
     po.project = project
@@ -71,14 +78,15 @@ def create_po(item_codes, supplier, project, name, version):
             "schedule_date": add_days(nowdate(), 2)
         })
 
-    po.insert(ignore_permissions=True)
+    po.insert(ignore_permissions=ignore_permissions)
     po.save()
     return po.name
 
-@frappe.whitelist()
-def create_work_progress_report(doc_name):
+@frappe.whitelist(methods=["POST"])
+def create_work_progress_report(doc_name: str):
     # Fetch the parent document
     sub_contract = frappe.get_doc("Project Sub-Contracts", doc_name)
+    sub_contract.check_permission("read")
 
     # Create a new Work Progress Report document
     wpr = frappe.new_doc("Work Progress Report")
@@ -110,7 +118,7 @@ def create_work_progress_report(doc_name):
         })
 
     # Save the new document
-    wpr.insert(ignore_permissions=True)
+    wpr.insert()
     frappe.msgprint(f"Work Progress Report {wpr.name} created.")
     return wpr.name
 
@@ -251,7 +259,8 @@ def invoice_released_memo_map(source_name):
 
 
 @frappe.whitelist()
-def fetch_po_wpr_ipm(project_sub_contracts):
+def fetch_po_wpr_ipm(project_sub_contracts: str):
+    frappe.has_permission("Project Sub-Contracts", "read", doc=project_sub_contracts, throw=True)
     # get Purchase Order, Work Progress Report and Invoic released Memo that linked to Project Sub-Contrcats
     
     po = frappe.get_all("Purchase Order", 

@@ -3,6 +3,7 @@ import frappe
 from frappe import _
 from frappe.model.mapper import get_mapped_doc
 from frappe.utils import flt, cint, escape_html
+from mkan_customization.mkan_customization.access import has_role_permission, is_desk_user
 from mkan_customization.mkan_customization.override import assign_to
 
 
@@ -99,7 +100,7 @@ class BidTabulationDiscussion(Document):
 			frappe.throw(_("No suppliers found in the discussion table."))
 		# The Supplier Quotation must be the final supplier's own, not just any quotation of the RFQ.
 		# A quotation already chosen for this supplier is kept; otherwise take the latest one.
-		quotations = set_supplier_quotation_value(self.request_for_quotation, self.final_supplier)
+		quotations = get_submitted_quotations(self.request_for_quotation, self.final_supplier)
 		if not quotations:
 			frappe.throw(
 				_("{0} has no submitted Supplier Quotation for {1}.").format(
@@ -109,8 +110,52 @@ class BidTabulationDiscussion(Document):
 		if self.supplier_quotation not in quotations:
 			self.supplier_quotation = quotations[0]
 
+def check_quotation_access(request_for_quotation: str):
+	"""Allow buyers, and everyone who can open the Bid Tabulation of this Request for Quotation.
+
+	Reviewers such as Projects Manager can read the Bid Tabulation but not the Request for Quotation,
+	so checking the Request for Quotation alone would lock them out of the form.
+	"""
+	if is_desk_user():
+		if has_role_permission("Supplier Quotation") and frappe.has_permission(
+			"Request for Quotation", "read", doc=request_for_quotation
+		):
+			return
+
+		if has_role_permission("Bid Tabulation Discussion", "create"):
+			return
+
+		if request_for_quotation in get_readable_requests():
+			return
+
+	frappe.throw(_("Not permitted to view supplier quotations of this request"), frappe.PermissionError)
+
+
+def get_readable_requests() -> list[str]:
+	"""Return the Requests for Quotation whose Bid Tabulation the user can open, by role or by share."""
+	if not frappe.has_permission("Bid Tabulation Discussion", "read"):
+		return []
+	return frappe.get_list("Bid Tabulation Discussion", pluck="request_for_quotation", limit_page_length=0)
+
+
+def check_item_price_access(item_code: str):
+	"""Allow readers of Purchase Order or Bid Tabulation, and assignees for the items they compare."""
+	if is_desk_user():
+		if has_role_permission("Purchase Order") or has_role_permission("Bid Tabulation Discussion"):
+			return
+
+		requests = get_readable_requests()
+		if requests and frappe.db.exists(
+			"Request for Quotation Item", {"parent": ["in", requests], "item_code": str(item_code)}
+		):
+			return
+
+	frappe.throw(_("Not permitted to view purchase prices"), frappe.PermissionError)
+
+
 @frappe.whitelist()
-def set_supplier_quotation(request_for_quotation):
+def set_supplier_quotation(request_for_quotation: str):
+	check_quotation_access(request_for_quotation)
     # return parent name to set supplier quotation 
 	doc = frappe.db.sql("""
 	SELECT
@@ -130,8 +175,8 @@ def set_supplier_quotation(request_for_quotation):
 	return [row.parent_name for row in doc]
 
 @frappe.whitelist()
-def fetch_attachments_and_display(request_for_quotation):
-	frappe.has_permission("Request for Quotation", "read", throw=True)
+def fetch_attachments_and_display(request_for_quotation: str):
+	check_quotation_access(request_for_quotation)
 	# fetch attachments from supplier quotation and display
 	doc = frappe.db.sql("""
 		SELECT
@@ -208,7 +253,8 @@ def fetch_attachments_and_display(request_for_quotation):
 
 
 @frappe.whitelist()
-def get_supplier_options(docname):
+def get_supplier_options(docname: str):
+	check_quotation_access(docname)
     # return supplier 
 	doc = frappe.get_doc("Request for Quotation", docname)
 	return [row.supplier for row in doc.suppliers]
@@ -273,7 +319,8 @@ def get_supplier_options(docname):
 
 
 @frappe.whitelist()
-def get_supplier_details(docname):
+def get_supplier_details(docname: str):
+    check_quotation_access(docname)
 
     rfq_doc = frappe.get_doc("Request for Quotation", docname)
 
@@ -500,8 +547,13 @@ def make_quotation(source_name, target_doc=None):
 	return doclist
 
 @frappe.whitelist()
-def set_supplier_quotation_value(request_for_quotation,supplier):
-    # return parent name to set supplier quotation value
+def set_supplier_quotation_value(request_for_quotation: str, supplier: str):
+	check_quotation_access(request_for_quotation)
+	return get_submitted_quotations(request_for_quotation, supplier)
+
+
+def get_submitted_quotations(request_for_quotation, supplier):
+	"""Return the supplier's submitted quotations for the request, latest first."""
 	doc = frappe.db.sql("""
 		SELECT
 			sq.name AS parent_name,
@@ -523,7 +575,9 @@ def set_supplier_quotation_value(request_for_quotation,supplier):
 
 
 @frappe.whitelist()
-def get_last_po_for_item(item_code):
+def get_last_po_for_item(item_code: str):
+    check_item_price_access(item_code)
+
     settings_list = frappe.get_all(
         "Price Settings",           
         fields=["limit_for_last_fetched_po"],

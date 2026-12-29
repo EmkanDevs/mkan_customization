@@ -11,8 +11,9 @@ class ReturnedMaterialtoWarehouseRequest(Document):
 
 
 @frappe.whitelist()
-def create_stock_entry_from_rmwr(rmwr_name):
+def create_stock_entry_from_rmwr(rmwr_name: str):
     rmwr_doc = frappe.get_doc("Returned Material to Warehouse Request", rmwr_name)
+    rmwr_doc.check_permission("read")
 
     if rmwr_doc.docstatus != 1:
         frappe.throw(_("Please submit the Returned Material to Warehouse Request before creating Stock Entry"))

@@ -2,20 +2,25 @@ import frappe
 from frappe.utils import nowdate
 from frappe import _
 
+from mkan_customization.mkan_customization.access import is_desk_user
 
-def validate_employee_access(employee=None):
-    if frappe.has_permission("Employee", "read"):
+
+def validate_employee_access(employee: str):
+    """Allow users their own record. Others need desk access and read permission on that Employee.
+
+    Desk access is checked because a site may give the role All read on Employee, and portal
+    (supplier) logins hold that role too.
+    """
+    own_employee = frappe.db.get_value("Employee", {"user_id": frappe.session.user}, "name")
+    if own_employee and own_employee == employee:
         return
-    if not employee:
-        frappe.throw(_("Not permitted to view employee custody records"), frappe.PermissionError)
 
-    current_employee = frappe.db.get_value("Employee", {"user_id": frappe.session.user}, "name")
-    if not current_employee or current_employee != employee:
+    if not is_desk_user() or not frappe.has_permission("Employee", "read", doc=employee):
         frappe.throw(_("Not permitted to view this employee's custody records"), frappe.PermissionError)
 
 
 @frappe.whitelist()
-def get_it_assets(employee, active_only=0):
+def get_it_assets(employee: str, active_only: int | str = 0):
     validate_employee_access(employee)
     condition = ""
     values = {"employee": employee}
@@ -45,7 +50,7 @@ def get_it_assets(employee, active_only=0):
 
 
 @frappe.whitelist()
-def get_sim_cards(employee, active_only=0):
+def get_sim_cards(employee: str, active_only: int | str = 0):
     validate_employee_access(employee)
     condition = ""
     values = {"employee": employee}
@@ -76,7 +81,7 @@ def get_sim_cards(employee, active_only=0):
 
 
 @frappe.whitelist()
-def get_vehicles(employee):
+def get_vehicles(employee: str):
     validate_employee_access(employee)
     data = frappe.db.sql("""
         SELECT
@@ -95,16 +100,22 @@ def get_vehicles(employee):
 
 
 @frappe.whitelist()
-def get_employee_custody(employee=None):
-    validate_employee_access(employee)
-    condition = ""
-    values = {}
-
+def get_employee_custody(employee: str | None = None):
     if employee:
-        condition = "AND emp.name = %(employee)s"
-        values["employee"] = employee
+        validate_employee_access(employee)
+        employees = [employee]
+    elif is_desk_user():
+        # get_list applies the role and User Permissions of the caller
+        employees = frappe.get_list("Employee", pluck="name", limit_page_length=0)
+    else:
+        frappe.throw(_("Not permitted to view employee custody records"), frappe.PermissionError)
 
-    data = frappe.db.sql(f"""
+    if not employees:
+        return []
+
+    values = {"employees": employees}
+
+    data = frappe.db.sql("""
         SELECT
             emp.name AS employee,
             emp.employee_name,
@@ -132,7 +143,7 @@ def get_employee_custody(employee=None):
         WHERE 
             (IFNULL(adv.total_advance, 0) 
             - IFNULL(exp.total_expense, 0)) != 0
-            {condition}
+            AND emp.name IN %(employees)s
 
         ORDER BY pending_amount DESC
     """, values, as_dict=True)
@@ -140,7 +151,7 @@ def get_employee_custody(employee=None):
     return data
 
 @frappe.whitelist()
-def get_equipment_tools(employee, active_only=0):
+def get_equipment_tools(employee: str, active_only: int | str = 0):
     validate_employee_access(employee)
 
     records = frappe.db.sql("""
