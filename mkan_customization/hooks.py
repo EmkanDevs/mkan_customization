@@ -308,9 +308,11 @@ doc_events = {
     "Stock Entry": {
         "validate": "mkan_customization.mkan_customization.doc_events.stock_entry.validate",
     },
-    
-}
+    "Account": {
+        "validate": "mkan_customization.mkan_customization.doc_events.account.validate",
+    },
 
+}
 
 # Live updates for the IT Staff Performance page (it_kpi/live.py). Added to any handlers above, not in place of them.
 # Keep this list the same as it_kpi.live.DOCTYPES.
@@ -323,6 +325,9 @@ for _doctype in ("Helpdesk Request", "Request New SIM", "SIM Management", "IT As
 
 # Scheduled Tasks
 # ---------------
+
+# Lets Repost Accounting Ledger rebuild GL Entry for these; ERPNext ignores them otherwise.
+repost_allowed_doctypes = ["Stock Entry", "Expense Claim"]
 
 scheduler_events = {
     "cron": {
