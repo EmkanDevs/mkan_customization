@@ -1,0 +1,32 @@
+/* The look comes from the Purchasing Staff Performance styles (see the main file). Only what is new here. */
+
+/* One row per project can run long. Cap the box and scroll inside it; the header stays (rule from the IT styles). */
+body[data-route="project-performance"] .kpi-scroll.ppd-projects,
+body[data-route="project-performance"] .kpi-scroll.ppd-suppliers,
+body[data-route="project-performance"] .kpi-scroll.ppd-days { max-height: 340px; overflow-y: auto; }
+body[data-route="project-performance"] .kpi-scroll.ppd-people { max-height: 420px; overflow-y: auto; }
+
+/* A number, an amount or a date stays on one line. The currency sign is right to left, so isolate it. */
+body[data-route="project-performance"] .kpi-table td.num,
+body[data-route="project-performance"] .kpi-table td.ppd-nowrap { white-space: nowrap; }
+body[data-route="project-performance"] .kpi-table td.num { direction: ltr; unicode-bidi: isolate; }
+
+/* Needs Attention: the older a document waits, the louder its number. */
+body[data-route="project-performance"] .ppd-age-amber { color: #b45309; font-weight: 600; }
+body[data-route="project-performance"] .ppd-age-red { color: #b91c1c; font-weight: 700; }
+body[data-route="project-performance"] .ppd-share { display: inline-block; width: 90px; vertical-align: middle; margin-right: 6px; }
+body[data-route="project-performance"] .ppd-finance-note:empty { display: none; }
+
+/* The reused bar row has a fixed 250px label column. On a phone that leaves the bar almost no width. */
+@media (max-width: 600px) {
+	body[data-route="project-performance"] .kpi-bar-row { grid-template-columns: minmax(90px, 38%) minmax(30px, 1fr) auto; gap: 8px; }
+	body[data-route="project-performance"] .kpi-bar-label { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	/* The list title and its 260px search box share one row. On a phone the box ran past the card edge. */
+	body[data-route="project-performance"] .kpi-box-title:has(.it-search-wrap) { flex-wrap: wrap; row-gap: 8px; }
+	body[data-route="project-performance"] .it-search-wrap { flex: 1 1 100%; margin-left: 0; }
+	body[data-route="project-performance"] .it-search-wrap .it-search { width: 100%; }
+	/* The list scrolls sideways anyway. Wrapped names made a row 160px tall. */
+	body[data-route="project-performance"] .it-body td { white-space: nowrap; }
+	/* The supplier table was a little wider than its box and the share % fell off the edge. The number is enough. */
+	body[data-route="project-performance"] .ppd-share { display: none; }
+}

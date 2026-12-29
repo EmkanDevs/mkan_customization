@@ -1,0 +1,26 @@
+{
+ "content": null,
+ "doctype": "Page",
+ "idx": 0,
+ "module": "Mkan Customization",
+ "name": "project-performance",
+ "owner": "Administrator",
+ "page_name": "project-performance",
+ "roles": [
+  {"role": "Projects User"},
+  {"role": "Projects Manager"},
+  {"role": "Project Control Manager"},
+  {"role": "General Manager"},
+  {"role": "Purchase User"},
+  {"role": "Purchase Manager"},
+  {"role": "Procurement Manager"},
+  {"role": "MR Requester"},
+  {"role": "MR Approver"},
+  {"role": "System Manager"}
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Project Performance Dashboard"
+}
