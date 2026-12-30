@@ -9,17 +9,17 @@ A document that cannot be reposted is left as it was and listed at the end. The 
 if a stock repost changes the company's stock value. Safe to run again: only what is
 still on the old project is picked up.
 
-Take a backup and run it when nobody is working. Do not add it to patches.txt: migrate
-would mark it as done even when some documents failed.
+Runs from patches.txt, because Frappe Cloud has no SSH. Take a backup first. Migrate marks
+it as done even when some documents failed, so check the Error Log "Project move" after it.
+To run it again, add a comment such as `#2` after its line in patches.txt.
 """
 
 import csv
+import io
 from collections import defaultdict
 
 import frappe
-from erpnext.accounts.doctype.repost_accounting_ledger.repost_accounting_ledger import (
-	repost as repost_accounting,
-)
+from erpnext.accounts.doctype.repost_accounting_ledger import repost_accounting_ledger
 from erpnext.projects.doctype.project.project import update_costing_and_billing
 from erpnext.stock import get_warehouse_account_map
 from erpnext.stock.doctype.repost_item_valuation.repost_item_valuation import (
@@ -97,8 +97,12 @@ class ProjectMove:
 		after = company_totals()
 		print(f"Moved {self.moved} documents, failed {len(self.failed)}")
 		print("Company totals unchanged" if after == before else f"TOTALS CHANGED\n{before}\n{after}")
-		for doctype, name, error in self.failed:
-			print(f"FAILED {doctype} {name}: {error}")
+		failures = [f"FAILED {doctype} {name}: {error}" for doctype, name, error in self.failed]
+		print("\n".join(failures))
+		if failures or after != before:
+			totals = f"Totals before: {before}\nTotals after: {after}"
+			frappe.log_error(title="Project move", message="\n".join([*failures, totals]))
+			frappe.db.commit()  # nosemgrep: keep the log if the run is stopping on an error
 
 
 class ProjectRecords:
@@ -227,9 +231,11 @@ class ProjectDocument:
 	def repost_accounts(self):
 		repost = self.accounting_repost().insert()
 		repost.submit()
-		# Run now, so it can be checked here. The queued job then finds nothing left to do.
-		repost_accounting(repost.name, commit=False)
-		stop_unless_completed(repost)
+		# Before ERPNext 15.119, submit itself reposts, and raises if it fails.
+		if hasattr(repost_accounting_ledger, "repost"):
+			# Run now, so it can be checked here. The queued job then finds nothing left to do.
+			repost_accounting_ledger.repost(repost.name, commit=False)
+			stop_unless_completed(repost)
 
 	def stock_repost(self):
 		date, time = self.posting_order()[:2]
@@ -293,14 +299,22 @@ def check_projects():
 
 
 def save_list(documents):
-	path = frappe.get_site_path("private", f"project_move_{now_datetime():%Y%m%d_%H%M%S}.csv")
-	with open(path, "w", newline="") as file:
-		writer = csv.writer(file)
-		writer.writerow(["document_type", "document", "row_doctype", "row_name", "fieldname", "old_value"])
-		for document in documents.values():
-			for row in document.rows:
-				writer.writerow([document.doctype, document.name, *row, OLD_PROJECT])
-	return path
+	"""Attach the old values to the new project, so they can be downloaded from Desk."""
+	content = io.StringIO()
+	writer = csv.writer(content)
+	writer.writerow(["document_type", "document", "row_doctype", "row_name", "fieldname", "old_value"])
+	for document in documents.values():
+		for row in document.rows:
+			writer.writerow([document.doctype, document.name, *row, OLD_PROJECT])
+	file = frappe.get_doc(
+		doctype="File",
+		file_name=f"project_move_{now_datetime():%Y%m%d_%H%M%S}.csv",
+		attached_to_doctype="Project",
+		attached_to_name=NEW_PROJECT,
+		is_private=1,
+		content=content.getvalue(),
+	).insert(ignore_permissions=True)
+	return file.file_url
 
 
 def allow_accounting_repost(voucher_types):
