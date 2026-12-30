@@ -16,11 +16,14 @@ class PpdProjectDetail {
 		const dialog = new frappe.ui.Dialog({ title: __("Project Budget"), size: "extra-large" });
 		dialog.$body.addClass("ppd-project-dialog").html(`<div class="pu-note text-muted">${__("Loading...")}</div>`);
 		dialog.show();
+		// Frappe keeps a closed dialog in the page, so each project opened would leave one behind.
+		dialog.$wrapper.on("hidden.bs.modal", () => dialog.$wrapper.remove());
 		// A refused project shows Frappe's own message, so only the empty dialog needs to go.
 		this.call("get_project_detail", { project })
 			.then((data) => {
 				dialog.set_title(data.project.project_name);
 				dialog.$body.html(this.render(data));
+				dialog.$body.on("click", ".ppd-list-tab", (e) => this.pick(dialog.$body, data, $(e.currentTarget)));
 			})
 			.catch(() => dialog.hide());
 	}
@@ -30,6 +33,7 @@ class PpdProjectDetail {
 			<div class="kpi-cards pu-summary pu-spend-cards ppd-cards">${this.cards(d).join("")}</div>
 			${this.plan_box(d.plan)}
 			${this.documents_box(d)}
+			${this.lists_box(d)}
 			${this.footer(d)}`;
 	}
 
@@ -91,11 +95,53 @@ class PpdProjectDetail {
 		</div>`;
 	}
 
+	// The list behind each purchase card of the standard Project Financial Summary page, one tab per card.
+	// Material Requests first: they carry the quantity, the other three a value.
+	lists_box(d) {
+		const tabs = PPD_DOCUMENT_LABELS.map(([key, label], i) => {
+			const count = d.documents[key].submitted + d.documents[key].draft;
+			return `<a class="kpi-tab ppd-list-tab ${i ? "" : "active"}" data-list="${key}">${__(label)} <span class="text-muted">${count}</span></a>`;
+		});
+		return `<div class="kpi-box">
+			<div class="kpi-box-title">${__("Documents of this Project")}</div>
+			<div class="kpi-tabs ppd-list-tabs">${tabs.join("")}</div>
+			<div class="kpi-scroll ppd-requests ppd-list-body">${this.list_table(PPD_DOCUMENT_LABELS[0][0], d.lists.material_requests)}</div>
+		</div>`;
+	}
+
+	pick($body, data, $tab) {
+		const key = $tab.data("list");
+		$body.find(".ppd-list-tab").removeClass("active");
+		$tab.addClass("active");
+		$body.find(".ppd-list-body").html(this.list_table(key, data.lists[key]));
+	}
+
+	// The measure sits next to the name, so a phone shows it without a sideways scroll; status and date follow.
+	list_table(key, list) {
+		const label = PPD_DOCUMENT_LABELS.find(([k]) => k === key)[1];
+		const isRequest = key === "material_requests";
+		const link = (name) => `<a href="${frappe.utils.get_form_link(label.replace(/s$/, ""), name)}" target="_blank" rel="noopener"><b>${PpdUi.esc(name)}</b></a>`;
+		// The currency goes in the heading, not in every row: the row is too wide for a phone with the sign.
+		const fixed = (v) => Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+		const measure = (m) => (isRequest ? `<td class="num">${PpdUi.number(m.qty)}</td><td class="num">${m.item_count}</td>` : `<td class="num">${fixed(m.amount)}</td>`);
+		const rows = list.documents.map((m) => `<tr><td class="ppd-nowrap">${link(m.name)}</td>${measure(m)}
+			<td>${PpdUi.pill(m.docstatus === 0 ? "Draft" : m.status)}</td><td class="ppd-nowrap">${PpdUi.date(m.date)}</td></tr>`);
+		if (rows.length) {
+			rows.push(`<tr class="kpi-total"><td>${__("Total")}</td>${measure(list)}<td></td><td></td></tr>`);
+		}
+		const unit = "Added as entered, in each line's own unit, so units can mix. Same as the Project Financial Summary page.";
+		const share = "This project's share of the document, as on the Project Financial Summary page.";
+		const head = [[label.replace(/s$/, "")], ...(isRequest ? [["Quantity", true, unit], ["Items", true]] : [[`Value (${PpdUi.currency})`, true, share]]), ["Status"], ["Date"]];
+		// The shared empty state offers "Clear filters", which means nothing in a dialog.
+		return rows.length ? PpdUi.table(head, rows) : `<div class="pu-note text-muted">${__("No {0} for this project.", [label])}</div>`;
+	}
+
 	footer(d) {
 		const full = d.full_summary
 			? `<a href="/app/project-financial-summary?project=${encodeURIComponent(d.project.name)}" target="_blank" rel="noopener">${__("Open the full Project Financial Summary")} &#8599;</a>`
 			: "";
 		const limit = d.level === "manager" ? __("Contract value, income and ledger lines are shown to finance users only.") : "";
-		return full || limit ? `<div class="pu-note text-muted">${[limit, full].filter(Boolean).join(" ")}</div>` : "";
+		const fresh = d.cache_minutes ? __("Figures can be up to {0} minutes old.", [d.cache_minutes]) : "";
+		return `<div class="pu-note text-muted">${[fresh, limit, full].filter(Boolean).join(" ")}</div>`;
 	}
 }

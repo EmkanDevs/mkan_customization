@@ -11,11 +11,13 @@ from contextlib import nullcontext
 
 import frappe
 from frappe import _
-from frappe.utils import nowdate
+from frappe.utils import flt, nowdate
 
 from mkan_customization.mkan_customization.page.project_performance import scope
 from mkan_customization.mkan_customization.page.project_performance.financial import (
+	CACHE_SECONDS,
 	access_level,
+	checked_project,
 	flag,
 	may_open_summary,
 	project_figures,
@@ -24,6 +26,7 @@ from mkan_customization.mkan_customization.page.project_performance.financial im
 )
 
 DOCUMENTS = ("material_requests", "purchase_orders", "purchase_receipts", "purchase_invoices")
+LIST_FIELDS = ("name", "status", "docstatus", "date")
 
 
 class ProjectDetail:
@@ -46,10 +49,12 @@ class ProjectDetail:
 		return {
 			"level": self.level,
 			"full_summary": self.level == "finance" and may_open_summary(),
+			"cache_minutes": CACHE_SECONDS // 60,
 			"project": self._info(figures),
 			"budget": self._budget(figures),
 			"plan": {key: classification[key] for key in ("total_expense", "planned", "unplanned", "unclassified")},
 			"documents": {key: {"submitted": purchase[key]["submitted"], "draft": purchase[key]["draft"]} for key in DOCUMENTS},
+			"lists": self._lists(purchase),
 			"commitment": purchase["open_po_summary"],
 			"finance": self._finance(figures),
 		}
@@ -61,11 +66,7 @@ class ProjectDetail:
 
 	def _allowed(self, project):
 		"""The project, if it exists and is one the user may open. Anything else is refused the same way."""
-		allowed = scope.allowed_projects()
-		found = project and frappe.db.exists("Project", project)
-		if not found or (allowed is not None and project not in allowed) or not frappe.has_permission("Project", "read", project):
-			frappe.throw(_("You cannot view project {0}.").format(project), frappe.PermissionError)
-		return project
+		return checked_project(project)
 
 	@staticmethod
 	def _info(figures):
@@ -88,6 +89,26 @@ class ProjectDetail:
 			"usage_percent": compare["usage_percent"],
 			"flag": flag(compare),
 		}
+
+	@classmethod
+	def _lists(cls, purchase):
+		"""The documents behind each purchase card, as the standard page lists them when a card is clicked.
+
+		A Material Request carries a quantity (the lines are added in each line's own unit, so units can mix,
+		as on that page), the other three a value: the project's own share of the document. The standard page
+		also sends the whole document total, which holds the lines of other projects too, so it is left out.
+		"""
+		lists = {}
+		for key in DOCUMENTS:
+			documents = purchase[key]["documents"]
+			measures = ("qty", "item_count") if key == "material_requests" else ("amount",)
+			lists[key] = {"documents": [{f: d[f] for f in LIST_FIELDS + measures} for d in documents], **cls._totals(documents, measures)}
+		return lists
+
+	@staticmethod
+	def _totals(documents, measures):
+		sums = {f: sum(d[f] for d in documents) for f in measures}
+		return {f: (value if f == "item_count" else flt(value, 3 if f == "qty" else 2)) for f, value in sums.items()}
 
 	def _finance(self, figures):
 		if self.level != "finance":

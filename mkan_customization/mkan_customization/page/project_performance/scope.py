@@ -63,6 +63,11 @@ def allowed_projects():
 	return frappe.get_all("Project", filters={"name": ["in", names]}, pluck="name")
 
 
+def picked_projects(value):
+	"""The projects named in a request, each one the caller may open. Any other is refused, not dropped."""
+	return _picked_projects(value, allowed_projects())
+
+
 def _picked_projects(value, allowed):
 	"""The projects the caller asked for. A project outside their access is refused, not dropped."""
 	picked = _as_list(value)

@@ -3,6 +3,7 @@
 Every call goes through `scope.resolve` first, so project access is enforced on the server.
 """
 import frappe
+from frappe.utils import cint
 
 from mkan_customization.mkan_customization.page.project_performance import scope
 from mkan_customization.mkan_customization.page.project_performance.attention import Attention
@@ -89,9 +90,17 @@ def get_spend(filters=None):
 
 
 @frappe.whitelist()
-def get_financial_rows(filters=None, limit=10, offset=0):
-	"""One page of the project financial summary. Empty with `allowed` false for a user without financial access."""
-	return FinancialSummary(filters).rows(limit, offset)
+def get_financial_rows(filters=None, limit=10, offset=0, with_figures=1):
+	"""One page of the project financial summary. Empty with `allowed` false for a user without financial access.
+
+	`with_figures=0` returns only the list of projects, quickly. The page then asks `get_financial_figures`."""
+	return FinancialSummary(filters).rows(limit, offset, bool(cint(with_figures)))
+
+
+@frappe.whitelist()
+def get_financial_figures(filters=None, projects=None):
+	"""Budget and expense of a few projects of the summary. Each project must be one the user may open."""
+	return FinancialSummary(filters).figures(projects)
 
 
 @frappe.whitelist()

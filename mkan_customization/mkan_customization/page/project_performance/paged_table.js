@@ -4,9 +4,11 @@ class PpdPagedTable {
 	// `fetch(offset, limit, search)` returns a promise of {total, rows}.
 	// Each column is {label, num, nowrap, cell(row) -> html}. A number or date should not break over two lines.
 	// `searchable: false` leaves the search box out, for a list the server cannot search.
-	constructor({ parent, title, columns, fetch, searchable = true }) {
+	// `sizes` are the page sizes offered. A list whose server caps a page must not offer more than the cap.
+	constructor({ parent, title, columns, fetch, searchable = true, sizes = [10, 25, 50, 100] }) {
 		this.columns = columns;
 		this.fetch = fetch;
+		this.sizes = sizes;
 		this.size = 10;
 		this.offset = 0;
 		this.query = "";
@@ -65,6 +67,9 @@ class PpdPagedTable {
 
 	load(offset = 0) {
 		this.offset = Math.max(0, offset);
+		// Until the first page arrives the box would be blank. Later pages keep the old rows in view.
+		const $body = this.$root.find(".it-body");
+		if (!$body.find("table").length) $body.html(PpdUi.skeleton(1));
 		const token = (this.token = (this.token || 0) + 1);
 		this.fetch(this.offset, this.size, this.query).then((data) => {
 			if (token === this.token) this.render(data);
@@ -87,7 +92,7 @@ class PpdPagedTable {
 		const page = Math.floor(this.offset / this.size) + 1;
 		const from = total ? this.offset + 1 : 0;
 		const to = Math.min(this.offset + this.size, total);
-		const sizes = [10, 25, 50, 100].map((n) => `<option ${n === this.size ? "selected" : ""}>${n}</option>`).join("");
+		const sizes = this.sizes.map((n) => `<option ${n === this.size ? "selected" : ""}>${n}</option>`).join("");
 		this.$root.find(".kpi-pager").html(`
 			<span></span>
 			<span class="kpi-pager-ctl">

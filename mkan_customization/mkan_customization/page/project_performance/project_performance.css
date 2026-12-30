@@ -3,6 +3,7 @@
 /* One row per project can run long. Cap the box and scroll inside it; the header stays (rule from the IT styles). */
 body[data-route="project-performance"] .kpi-scroll.ppd-projects,
 body[data-route="project-performance"] .kpi-scroll.ppd-suppliers,
+body[data-route="project-performance"] .kpi-scroll.ppd-requests,
 body[data-route="project-performance"] .kpi-scroll.ppd-days { max-height: 340px; overflow-y: auto; }
 body[data-route="project-performance"] .kpi-scroll.ppd-people { max-height: 420px; overflow-y: auto; }
 
@@ -17,6 +18,10 @@ body[data-route="project-performance"] .ppd-age-red { color: #b91c1c; font-weigh
 body[data-route="project-performance"] .ppd-share { display: inline-block; width: 90px; vertical-align: middle; margin-right: 6px; }
 body[data-route="project-performance"] .ppd-finance-note:empty { display: none; }
 
+/* A figure that is still on its way: the shimmer of the Purchasing skeleton, in the size of a number. */
+body[data-route="project-performance"] .ppd-pending { display: inline-block; width: 64px; height: 10px; border-radius: 5px; vertical-align: middle; background: linear-gradient(90deg, var(--subtle-fg) 25%, var(--border-color) 50%, var(--subtle-fg) 75%); background-size: 200% 100%; animation: pu-shimmer 1.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) { body[data-route="project-performance"] .ppd-pending { animation: none; } }
+
 /* The reused bar row has a fixed 250px label column. On a phone that leaves the bar almost no width. */
 @media (max-width: 600px) {
 	body[data-route="project-performance"] .kpi-bar-row { grid-template-columns: minmax(90px, 38%) minmax(30px, 1fr) auto; gap: 8px; }
@@ -29,4 +34,8 @@ body[data-route="project-performance"] .ppd-finance-note:empty { display: none; 
 	body[data-route="project-performance"] .it-body td { white-space: nowrap; }
 	/* The supplier table was a little wider than its box and the share % fell off the edge. The number is enough. */
 	body[data-route="project-performance"] .ppd-share { display: none; }
+	/* Project dialog lists: tighter cells, so a document name and its quantity or value show together. Status and date scroll. */
+	body[data-route="project-performance"] .ppd-requests .kpi-table th,
+	body[data-route="project-performance"] .ppd-requests .kpi-table td { padding-left: 6px; padding-right: 6px; }
+	body[data-route="project-performance"] .ppd-requests .kpi-table td { font-size: 13px; }
 }

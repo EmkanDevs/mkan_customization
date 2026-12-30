@@ -71,9 +71,10 @@ class PpdPage {
 
 	// One view per tab.
 	build_views() {
-		const call = (method, args) => {
-			this.busy(1);
-			return frappe.xcall(PPD_API + method, { filters: this.filters.get_values(), ...args }).finally(() => this.busy(-1));
+		// `quiet` leaves the page-wide busy state out, for a view that shows its own placeholders while it fills in.
+		const call = (method, args, quiet = false) => {
+			if (!quiet) this.busy(1);
+			return frappe.xcall(PPD_API + method, { filters: this.filters.get_values(), ...args }).finally(() => quiet || this.busy(-1));
 		};
 		const pane = (key) => this.$body.find(`.kpi-tab-${key}`);
 		this.views = {
