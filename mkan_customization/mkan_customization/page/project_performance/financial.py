@@ -1,4 +1,4 @@
-"""The Project Financial Summary block of the Needs Attention tab.
+"""The Project Financial Summary block of the Performance Report tab (it was on the Needs Attention tab until Meet-21112).
 
 One row per project that has a Material Request, Purchase Order or Purchase Receipt in the period (and in the user's
 access). The figures are the ones of the standard Project Financial Summary page: its own functions are called, so the

@@ -20,8 +20,10 @@ ORDER_COLUMNS = """o.supplier, o.supplier_name, o.status AS po_status, oi.item_c
 
 
 def glance(lines):
-	"""For one row of the request list: how many suppliers, and whether any of them still owes something."""
-	return {"count": len({line.supplier for line in lines}), "pending": any(pending_qty(line) for line in lines)}
+	"""For one row of the request list: how many suppliers, and whether any of them still owes something.
+	`names` is for the Excel file."""
+	names = sorted({line.supplier_name or line.supplier for line in lines}, key=str.lower)
+	return {"count": len({line.supplier for line in lines}), "pending": any(pending_qty(line) for line in lines), "names": names}
 
 
 def by_supplier(lines):

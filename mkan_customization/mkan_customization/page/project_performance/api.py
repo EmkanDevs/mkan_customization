@@ -7,6 +7,7 @@ from frappe.utils import cint
 
 from mkan_customization.mkan_customization.page.project_performance import scope
 from mkan_customization.mkan_customization.page.project_performance.attention import Attention
+from mkan_customization.mkan_customization.page.project_performance.excel_export import export_list
 from mkan_customization.mkan_customization.page.project_performance.financial import FinancialSummary
 from mkan_customization.mkan_customization.page.project_performance.material_requests import MaterialRequests
 from mkan_customization.mkan_customization.page.project_performance.performance import RequesterPerformance
@@ -31,14 +32,21 @@ def get_page_context():
 
 @frappe.whitelist()
 def get_material_requests(filters=None):
-	"""Cards, statuses, trend and by-project numbers of the Material Requests tab."""
+	"""Cards, statuses, trend and by-project numbers of the Material Requests tab. Purchase requests only."""
 	return MaterialRequests(filters).dashboard()
 
 
 @frappe.whitelist()
-def get_material_request_rows(filters=None, status=None, project=None, search=None, limit=10, offset=0):
-	"""One page of Material Requests. `status` and `project` come from a click, `search` from the box."""
-	return MaterialRequests(filters).rows(status, project, search, limit, offset)
+def get_material_request_rows(filters=None, status=None, project=None, search=None, limit=10, offset=0, purpose=None):
+	"""One page of Material Requests. `status` and `project` come from a click, `search` from the box.
+	`purpose` is one request type or "All"; without it the list is Purchase requests, like the cards."""
+	return MaterialRequests(filters, purpose).rows(status, project, search, limit, offset)
+
+
+@frappe.whitelist()
+def export_material_requests(filters=None, status=None, project=None, search=None, purpose=None):
+	"""The Material Request list as an Excel file. Every row for these filters, not one page."""
+	return export_list(MaterialRequests(filters, purpose), status, project, search)
 
 
 @frappe.whitelist()
@@ -54,9 +62,16 @@ def get_purchase_orders(filters=None):
 
 
 @frappe.whitelist()
-def get_purchase_order_rows(filters=None, status=None, project=None, search=None, limit=10, offset=0):
-	"""One page of Purchase Orders. `status` and `project` come from a click, `search` from the box."""
-	return PurchaseOrders(filters).rows(status, project, search, limit, offset)
+def get_purchase_order_rows(filters=None, status=None, project=None, search=None, limit=10, offset=0, due_from=None, due_to=None):
+	"""One page of Purchase Orders. `status` and `project` come from a click, `search` from the box.
+	`due_from` and `due_to` limit the list to a Required By range. Then the period does not apply to the list."""
+	return PurchaseOrders(filters, due_from, due_to).rows(status, project, search, limit, offset)
+
+
+@frappe.whitelist()
+def export_purchase_orders(filters=None, status=None, project=None, search=None, due_from=None, due_to=None):
+	"""The Purchase Order list as an Excel file. Every row for these filters, not one page."""
+	return export_list(PurchaseOrders(filters, due_from, due_to), status, project, search)
 
 
 @frappe.whitelist()
@@ -69,6 +84,12 @@ def get_purchase_receipts(filters=None):
 def get_purchase_receipt_rows(filters=None, status=None, project=None, search=None, limit=10, offset=0):
 	"""One page of Purchase Receipts. `status` and `project` come from a click, `search` from the box."""
 	return PurchaseReceipts(filters).rows(status, project, search, limit, offset)
+
+
+@frappe.whitelist()
+def export_purchase_receipts(filters=None, status=None, project=None, search=None):
+	"""The Purchase Receipt list as an Excel file. Every row for these filters, not one page."""
+	return export_list(PurchaseReceipts(filters), status, project, search)
 
 
 @frappe.whitelist()

@@ -1,5 +1,6 @@
-// Needs Attention tab: what is waiting now, where the money of the period went, and how each project stands.
-// The waiting tiles and their list are here. The spend and the financial summary are in their own files.
+// Needs Attention tab: what is waiting now, and where the money of the period went.
+// The waiting tiles and their list are here. The spend is in its own file. The Project Financial Summary is not here
+// any more: it only holds what needs action, so the summary moved to the Performance Report tab (Meet-21112).
 
 const PPD_ATTENTION_NOTE = "Waiting is a snapshot of now, so the period does not apply to it. A draft counts after 3 days, a request after 3 days with nothing ordered. A request is late when a line is past its Required By date and not fully received; its % Received is of those late lines. An order is late when its Required By date has passed and it is not fully received; its % Received is of its lines in your filters. Age is the days since the date shown. The Project, MR Requester, Item Group and Item filters and your project access still apply.";
 const PPD_AGE_AMBER = 7; // days waiting from which the age turns amber
@@ -22,7 +23,6 @@ class PpdAttention {
 			fetch: (offset, limit, search) => this.call("get_attention_rows", { kind: this.kind, limit, offset, search }),
 		});
 		this.spend = new PpdSpend({ parent: this.$root, call });
-		this.finance = new PpdFinancial({ parent: this.$root, call });
 		this.$root.on("click", ".ppd-waiting [data-drill]", (e) => this.set_kind(PpdUi.read_drill(e.currentTarget).kind, true));
 		this.$root.on("click", ".ppd-kind", (e) => this.set_kind($(e.currentTarget).data("kind") || null));
 	}
@@ -41,7 +41,6 @@ class PpdAttention {
 		});
 		this.refresh_table();
 		this.spend.load();
-		this.finance.load();
 	}
 
 	// A count, what the documents are worth, and a click that lists them.

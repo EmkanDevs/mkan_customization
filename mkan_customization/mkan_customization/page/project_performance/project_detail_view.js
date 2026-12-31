@@ -30,6 +30,7 @@ class PpdProjectDetail {
 
 	render(d) {
 		return `
+			${this.full_button(d)}
 			<div class="kpi-cards pu-summary pu-spend-cards ppd-cards">${this.cards(d).join("")}</div>
 			${this.plan_box(d.plan)}
 			${this.documents_box(d)}
@@ -136,9 +137,20 @@ class PpdProjectDetail {
 		return rows.length ? PpdUi.table(head, rows) : `<div class="pu-note text-muted">${__("No {0} for this project.", [label])}</div>`;
 	}
 
+	full_href(d) {
+		return `/app/project-financial-summary?project=${encodeURIComponent(d.project.name)}`;
+	}
+
+	// Ali did not see the link as a grey line at the bottom (Meet-21112), so it is a solid button at the top of the dialog.
+	// The line at the bottom stays, in the same blue. Only users who may open the page get either.
+	full_button(d) {
+		if (!d.full_summary) return "";
+		return `<div class="ppd-full-bar"><a class="ppd-full-link" href="${this.full_href(d)}" target="_blank" rel="noopener">${__("Open the full Project Financial Summary")} ${PpdUi.icon("external", 14)}</a></div>`;
+	}
+
 	footer(d) {
 		const full = d.full_summary
-			? `<a href="/app/project-financial-summary?project=${encodeURIComponent(d.project.name)}" target="_blank" rel="noopener">${__("Open the full Project Financial Summary")} &#8599;</a>`
+			? `<a class="ppd-full-text" href="${this.full_href(d)}" target="_blank" rel="noopener">${__("Open the full Project Financial Summary")} &#8599;</a>`
 			: "";
 		const limit = d.level === "manager" ? __("Contract value, income and ledger lines are shown to finance users only.") : "";
 		const fresh = d.cache_minutes ? __("Figures can be up to {0} minutes old.", [d.cache_minutes]) : "";

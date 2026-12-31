@@ -5,10 +5,12 @@ class PpdPagedTable {
 	// Each column is {label, num, nowrap, cell(row) -> html}. A number or date should not break over two lines.
 	// `searchable: false` leaves the search box out, for a list the server cannot search.
 	// `sizes` are the page sizes offered. A list whose server caps a page must not offer more than the cap.
-	constructor({ parent, title, columns, fetch, searchable = true, sizes = [10, 25, 50, 100] }) {
+	// `empty_state()` may return the html of an empty list (when no search is set), or null for the usual one.
+	constructor({ parent, title, columns, fetch, searchable = true, sizes = [10, 25, 50, 100], empty_state = null }) {
 		this.columns = columns;
 		this.fetch = fetch;
 		this.sizes = sizes;
+		this.empty_state = empty_state;
 		this.size = 10;
 		this.offset = 0;
 		this.query = "";
@@ -80,10 +82,11 @@ class PpdPagedTable {
 		const head = this.columns.map((c) => [c.label, c.num]);
 		const body = data.rows.map((r) => `<tr>${this.columns.map((c) => `<td class="${[c.num && "num", c.nowrap && "ppd-nowrap"].filter(Boolean).join(" ")}">${c.cell(r)}</td>`).join("")}</tr>`);
 		const nothing = !body.length && this.query;
+		const own = !body.length && !this.query && this.empty_state && this.empty_state();
 		this.$root.find(".it-body").html(nothing
 			? PpdUi.empty("No records match your search", "Check the spelling, or try fewer words.",
 				`<a class="it-search-reset">${__("Clear search")}</a>`)
-			: PpdUi.table(head, body));
+			: own || PpdUi.table(head, body));
 		this.render_pager(data.total);
 	}
 

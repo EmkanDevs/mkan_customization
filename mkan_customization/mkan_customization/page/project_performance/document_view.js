@@ -7,16 +7,23 @@ const PPD_STATUS_COLOURS = {
 	"Partially Received": "teal", Received: "green", Stopped: "red",
 	"To Receive and Bill": "blue", "To Receive": "amber", "To Bill": "purple", Completed: "green", Closed: "indigo", "On Hold": "amber",
 	"Partly Billed": "amber", "Return Issued": "pink",
+	Issued: "green", Transferred: "green", Delivered: "green",
 };
 
 class PpdDocumentView {
 	// What a subclass must give: spec(), cards(c, previous), project_head(), project_cells(r), columns().
-	// spec() is {title, note, dashboard, rows, measures}: the list title, the note line, the two server calls, the trend measures.
-	constructor({ parent, call }) {
+	// spec() is {title, note, dashboard, rows, measures, statuses, export}: the list title, the note line, the two server calls,
+	// the trend measures, the statuses of the box above the list, and the server call that builds the Excel file.
+	// Without `statuses` the list has no status box. Without `export` it has no Excel button.
+	constructor({ parent, call, download }) {
 		this.call = call; // (method, args) -> Promise. The page adds the filters.
+		this.download = download; // (method, args) -> Promise. Saves the file the server builds. The page adds the filters.
 		this.state = {};
 		this.data = null;
 		const spec = this.spec();
+		this.statuses = spec.statuses || null;
+		this.export_call = spec.export || null;
+		this.downloading = false;
 		this.$root = $(`
 			<div>
 				<div class="pu-note text-muted">${PpdUi.esc(__(spec.note))}</div>
@@ -32,15 +39,19 @@ class PpdDocumentView {
 			parent: this.$root,
 			title: spec.title,
 			columns: this.columns(),
-			fetch: (offset, limit, search) => this.call(spec.rows, { ...this.state, limit, offset, search }),
+			fetch: (offset, limit, search) => this.call(spec.rows, { ...this.extra_args(), ...this.state, limit, offset, search }),
+			empty_state: () => this.empty_state(),
 		});
 		this.$root.on("click", "[data-drill]", (e) => this.apply(PpdUi.read_drill(e.currentTarget), true));
 		this.$root.on("click", ".ppd-drill-x", (e) => this.clear($(e.currentTarget).data("key")));
+		this.$root.on("change", ".ppd-status-filter", (e) => this.set_status(e.target.value));
+		this.$root.on("click", ".ppd-status-reset", () => this.set_status(""));
+		this.$root.on("click", ".ppd-download", () => this.download_list());
 	}
 
-	// Called when the tab opens and after every filter change. A click on a status or project does not survive it.
+	// Called when the tab opens and after every filter change. A click on a status bar or a project does not survive it.
 	load() {
-		this.state = {};
+		this.state = this.kept_state();
 		this.table.clear_search();
 		const token = (this.token = (this.token || 0) + 1);
 		if (!this.data) this.$root.find(".ppd-cards").html(PpdUi.skeleton(5));
@@ -84,17 +95,30 @@ class PpdDocumentView {
 	// ---- helpers for the columns of a list
 
 	static open_link(doctype, name) {
-		return `<a href="${frappe.utils.get_form_link(doctype, name)}" target="_blank" rel="noopener"><b>${PpdUi.esc(name)}</b></a>`;
+		return `<a href="${frappe.utils.get_form_link(doctype, name)}" target="_blank" rel="noopener"><b>${PpdDocumentView.breakable(name)}</b></a>`;
+	}
+
+	// An amended document is "PUR-ORD-2025-00394-2". In a cell that may wrap, it can break before the "-2", so the column
+	// is as wide as a plain number. The plain part stays on one line. A cell with nowrap ignores the break.
+	static breakable(name) {
+		const [, base, amendment] = name.match(/^(.+-\d{4}-\d+)(-\d+)$/) || [null, name, ""];
+		return `<span class="ppd-po-base">${PpdUi.esc(base)}</span>${amendment ? `<wbr>${PpdUi.esc(amendment)}` : ""}`;
 	}
 
 	static text(value) {
-		return value ? PpdUi.esc(value) : `<span class="text-muted">-</span>`;
+		return value ? PpdDocumentView.softwrap(value) : `<span class="text-muted">-</span>`;
+	}
+
+	// A name such as "FLOORING&FURNITURE" has no space, so it would hold its column wide. It may break after & / _ , or a dot.
+	static softwrap(value) {
+		return String(value).replace(/([&/_,.])(?=\S)/g, "$1\u200b").split("\u200b").map((part) => PpdUi.esc(part)).join("<wbr>");
 	}
 
 	// ---- what the list shows
 
+	// A click on a project keeps the status of the box. A click that means "everything" (an empty drill) clears it.
 	apply(drill, scroll = false) {
-		this.state = { ...drill };
+		this.state = Object.keys(drill).length ? { ...this.kept_state(), ...drill } : {};
 		this.table.clear_search();
 		this.refresh_table();
 		if (scroll) this.table.$root[0].scrollIntoView({ behavior: "smooth", block: "start" });
@@ -106,9 +130,80 @@ class PpdDocumentView {
 	}
 
 	refresh_table() {
-		this.table.set_actions(this.chips());
+		this.show_actions();
 		this.table.load(0);
 		this.mark_cards();
+	}
+
+	show_actions() {
+		this.table.set_actions(this.filter_boxes() + this.chips() + this.download_button());
+	}
+
+	// ---- the Excel file. It holds every row of the list for what is chosen now, not only the page in view.
+
+	download_list() {
+		if (this.downloading) return;
+		this.downloading = true;
+		this.show_actions();
+		this.download(this.export_call, { ...this.extra_args(), ...this.state, search: this.table.query }).finally(() => {
+			this.downloading = false;
+			this.show_actions();
+		});
+	}
+
+	download_button() {
+		if (!this.export_call) return "";
+		const label = this.downloading ? __("Preparing...") : __("Download Excel");
+		return `<button class="btn btn-xs btn-default ppd-download" ${this.downloading ? "disabled" : ""}
+			title="${__("Download every row of this list, with the filters you chose, as an Excel file")}">${PpdUi.icon("download", 14)} ${label}</button>`;
+	}
+
+	// ---- what a tab may change. By default nothing: no extra arguments for the list and file calls, one fixed list of
+	// statuses, and only the status box in the header of the list.
+
+	extra_args() {
+		return {};
+	}
+
+	filter_boxes() {
+		return this.status_box();
+	}
+
+	status_list() {
+		return this.statuses;
+	}
+
+	// ---- the status box above the list. It shows everything until a status is chosen.
+
+	set_status(status) {
+		if (status) this.state.status = status;
+		else delete this.state.status;
+		this.refresh_table();
+	}
+
+	// The box is the page's own choice, so it stays when the period or another page filter changes.
+	// That matters: a finished request is often older than the default period.
+	kept_state() {
+		return this.statuses && this.state.status ? { status: this.state.status } : {};
+	}
+
+	status_box() {
+		if (!this.statuses) return "";
+		const current = this.state.status || "";
+		// A status that came from a click on a bar is shown even if the box does not list it.
+		const all = this.status_list();
+		const listed = current && !all.includes(current) ? [...all, current] : all;
+		const options = [["", "All Statuses"], ...listed.map((s) => [s, s])]
+			.map(([value, label]) => `<option value="${PpdUi.esc(value)}" ${value === current ? "selected" : ""}>${PpdUi.esc(__(label))}</option>`)
+			.join("");
+		return `<select class="form-control ppd-status-filter ${current ? "ppd-filter-active" : ""}" aria-label="${__("Status")}">${options}</select>`;
+	}
+
+	// The shared empty box offers "Clear filters", which does not clear this box. Say what is set and how to undo it.
+	empty_state() {
+		if (!this.state.status) return null;
+		return PpdUi.empty("Nothing with this status in this period", "Try a wider period, or choose another status.",
+			`<a class="ppd-status-reset">${__("Show all statuses")}</a>`);
 	}
 
 	// One chip for each click that narrows the list. The cross removes just that one.
@@ -116,7 +211,8 @@ class PpdDocumentView {
 		const chip = (key, label) =>
 			`<span class="it-chip">${PpdUi.esc(label)}<a class="ppd-drill-x it-chip-x" data-key="${key}" title="${__("Remove")}">&times;</a></span>`;
 		const out = [];
-		if (this.state.status) out.push(chip("status", `${__("Status")}: ${__(this.state.status)}`));
+		// A tab with the status box shows its status there, not as a chip too.
+		if (this.state.status && !this.statuses) out.push(chip("status", `${__("Status")}: ${__(this.state.status)}`));
 		if (this.state.project) out.push(chip("project", `${__("Project")}: ${this.project_name(this.state.project)}`));
 		return out.length ? `<span style="float:right">${out.join(" ")}</span>` : "";
 	}
@@ -128,6 +224,13 @@ class PpdDocumentView {
 
 	// The first card is active when the list shows every document.
 	mark_cards() {
-		PpdUi.mark_active(this.$root.find(".ppd-cards"), () => !this.state.status && !this.state.project);
+		PpdUi.mark_active(this.$root.find(".ppd-cards"), (drill) => this.shows(drill));
+	}
+
+	// An empty drill means everything. Another drill is shown when the list already holds those values.
+	shows(drill) {
+		const keys = Object.keys(drill);
+		if (!keys.length) return !this.state.status && !this.state.project;
+		return keys.every((key) => this.state[key] === drill[key]);
 	}
 }

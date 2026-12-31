@@ -7,9 +7,11 @@ The MR Requester filter matches the person who raised the Material Request a rec
 Most receipts are not linked to a request, and they have no requester, so they drop out when a requester is picked.
 """
 from mkan_customization.mkan_customization.page.project_performance.documents import LINE_OR_HEADER_PROJECT, DocumentStats
+from mkan_customization.mkan_customization.page.project_performance.excel_export import Column
 
 
 class PurchaseReceipts(DocumentStats):
+	TITLE = "Purchase Receipts"
 	HEADER = "Purchase Receipt"
 	ITEM = "Purchase Receipt Item"
 	DATE = "posting_date"
@@ -31,3 +33,18 @@ class PurchaseReceipts(DocumentStats):
 	ROW_COLUMNS = ("d.supplier", "d.supplier_name")
 	ROW_EXTRA = {"purchase_orders": "GROUP_CONCAT(DISTINCT NULLIF(i.purchase_order, '') ORDER BY i.purchase_order SEPARATOR ', ')"}
 	SEARCH = ("d.supplier LIKE %(like)s", "d.supplier_name LIKE %(like)s", "i.purchase_order LIKE %(like)s", "i.material_request LIKE %(like)s")
+
+	def export_columns(self):
+		"""The columns of the list on screen, in the same order."""
+		return [
+			Column("Purchase Receipt", lambda r: r.name),
+			Column("Date", lambda r: r.posting_date, "date"),
+			Column("Supplier", lambda r: r.supplier_name or r.supplier, width=30),
+			Column("Requester", lambda r: r.requester),
+			Column("Project", lambda r: r.project_name, width=28),
+			Column("Status", lambda r: r.status),
+			Column("Purchase Order", lambda r: r.purchase_orders, width=26),
+			Column("Received Qty", lambda r: r.qty, "qty"),
+			Column("Amount", lambda r: r.amount, "money"),
+			Column("Not Yet Billed", lambda r: r.unbilled, "money"),
+		]

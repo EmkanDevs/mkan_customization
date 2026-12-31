@@ -1,9 +1,9 @@
-// Performance Report tab: one row per MR Requester.
+// Performance Report tab: one row per MR Requester, and below it the Project Financial Summary, one row per project.
 // A name narrows the whole page to that person. A number opens that person's requests in the Material Requests tab.
 
 const PPD_PERFORMANCE_NOTE = "One row per person who raised a Purchase Material Request in the period (by request date, cancelled ones left out). Days are counted from the request date. An average uses only the requests that can be timed, and the small line under it says how many that is. The levels table shows how far each person's requests got, by the status of the whole request.";
 const PPD_PERFORMANCE_HEAD = [
-	["Requester"],
+	["MR Requester"],
 	["Requests", true, "Purchase requests of the period that are not cancelled, drafts included. Click a number to open them."],
 	["Fully Received", true, "Submitted requests whose lines are all received. The small number is its share of the person's submitted requests. Click a number to open them."],
 	["Avg Days to Deliver", true, "From the request date to the LAST receipt, for fully received requests. The small line says how many requests the average rests on."],
@@ -35,9 +35,10 @@ class PpdPerformance {
 				<div class="pu-note text-muted">${PpdUi.esc(__(PPD_PERFORMANCE_NOTE))}</div>
 				<div class="kpi-cards ppd-cards"></div>
 				<div class="kpi-box"><div class="kpi-box-title">${__("Requests by Level")}</div><div class="kpi-scroll ppd-levels"></div></div>
-				<div class="kpi-box"><div class="kpi-box-title">${__("Average Days to Deliver, by Requester")}</div><div class="it-type-bars kpi-scroll ppd-days"></div></div>
-				<div class="kpi-box"><div class="kpi-box-title">${__("Requester Performance")}</div><div class="kpi-scroll ppd-people"></div></div>
+				<div class="kpi-box"><div class="kpi-box-title">${__("Average Days to Deliver, by MR Requester")}</div><div class="it-type-bars kpi-scroll ppd-days"></div></div>
+				<div class="kpi-box"><div class="kpi-box-title">${__("MR Requester Performance")}</div><div class="kpi-scroll ppd-people"></div></div>
 			</div>`).appendTo(parent);
+		this.finance = new PpdFinancial({ parent: this.$root, call }); // after the requester boxes, it fills in by itself
 		this.$root.on("click", ".ppd-pick", (e) => this.on_pick($(e.currentTarget).data("user")));
 		this.$root.on("click", "[data-drill]", (e) => this.drill(PpdUi.read_drill(e.currentTarget)));
 	}
@@ -51,6 +52,7 @@ class PpdPerformance {
 			this.data = data;
 			this.render(data);
 		});
+		this.finance.load();
 	}
 
 	render({ rows, total, team }) {
@@ -70,7 +72,7 @@ class PpdPerformance {
 	cards(rows, t) {
 		const share = t.submitted ? Math.round((t.received / t.submitted) * 100) : 0;
 		return [
-			PpdUi.stat("Requesters", rows.length, __("Raised a request in the period"), "navy", null, "doc"),
+			PpdUi.stat("MR Requesters", rows.length, __("Raised a request in the period"), "navy", null, "doc"),
 			PpdUi.stat("Material Requests", t.requests, __("{0} submitted", [t.submitted]), "teal", null, "doc"),
 			PpdUi.stat("Fully Received", t.received, `${share}% ${__("of submitted")}`, "green", null, "check"),
 			PpdUi.stat("Avg Days to Deliver", this.days(t.deliver_days), this.basis(t.deliver_n, "Request to last receipt"), "blue", null, "clock"),
@@ -92,7 +94,7 @@ class PpdPerformance {
 	levels_table(rows, total, team) {
 		const other = [...rows, total].some((r) => r.levels.other);
 		const body = rows.map((r) => this.level_row(r, other));
-		if (team) body.push(this.level_summary("All requesters", team, other, "pu-team-row", "Same period and project, every requester."));
+		if (team) body.push(this.level_summary("All MR requesters", team, other, "pu-team-row", "Same period and project, every MR requester."));
 		else if (rows.length > 1) body.push(this.level_summary("Total", total, other, "kpi-total"));
 		return PpdUi.table(this.level_head(other), body);
 	}
@@ -100,7 +102,7 @@ class PpdPerformance {
 	level_head(other) {
 		const open = " Click a number to open them.";
 		return [
-			["Requester"],
+			["MR Requester"],
 			["Requests", true, "Purchase requests of the period that are not cancelled, drafts included." + open],
 			["Processed", true, "Requests that reached an order: partly ordered, ordered, partly received and fully received. The small number is its share of the submitted requests."],
 			...PPD_LEVELS.map(([, label, , tip]) => [label, true, `${tip} The status of the whole request.${open}`]),
@@ -134,7 +136,7 @@ class PpdPerformance {
 
 	table(rows, total, team) {
 		const body = rows.map((r) => this.row(r));
-		if (team) body.push(this.summary("All requesters", team, "pu-team-row", "Same period and project, every requester."));
+		if (team) body.push(this.summary("All MR requesters", team, "pu-team-row", "Same period and project, every MR requester."));
 		else if (rows.length > 1) body.push(this.summary("Total", total, "kpi-total"));
 		return PpdUi.table(PPD_PERFORMANCE_HEAD, body);
 	}

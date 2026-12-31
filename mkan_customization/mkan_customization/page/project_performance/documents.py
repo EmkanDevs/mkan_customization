@@ -7,17 +7,20 @@ A tab is a small subclass that says which tables, which date and which sums to u
 Aliases in every query: `d` is the document, `i` is its line.
 """
 import frappe
+from frappe import _
 from frappe.utils import add_days, date_diff, getdate
 
 from mkan_customization.mkan_customization.page.project_performance import scope
 
 NO_PROJECT = "No project"
-MAX_ROWS = 100
+MAX_ROWS = 100  # one page of the list
+MAX_EXPORT_ROWS = 5000  # one Excel file
 # The line's project wins. Many lines have none, but their document has one, so fall back to that.
 LINE_OR_HEADER_PROJECT = "COALESCE(NULLIF(i.project, ''), NULLIF(d.project, ''))"
 
 
 class DocumentStats:
+	TITLE = ""  # name of the list, for the Excel file. A tab with an Excel file also gives `export_columns()`
 	HEADER = ""  # DocType of the document, for example "Purchase Order"
 	ITEM = ""  # DocType of its lines
 	DATE = "transaction_date"  # the date the period filter works on
@@ -49,30 +52,25 @@ class DocumentStats:
 		"""One page of documents with the numbers of their lines that are in scope."""
 		where, params = self._where()
 		where += self._drill(params, status, project, search)
-		total = frappe.db.sql(f"SELECT COUNT(DISTINCT d.name) {self._from()} WHERE {where}", params)[0][0]
 		params.update({"limit": min(max(int(limit), 1), MAX_ROWS), "offset": max(int(offset), 0)})
-		columns = ["d.name", f"d.{self.DATE}", "d.status", *([f"d.{self.DUE}"] if self.DUE else []), *self.ROW_COLUMNS]
-		extra = "".join(f"{c}, " for c in self.ROW_COLUMNS) + "".join(f"{sql} AS {name}, " for name, sql in self.ROW_EXTRA.items())
-		due = f"d.{self.DUE}" if self.DUE else "NULL"
-		rows = frappe.db.sql(
-			f"""
-			SELECT d.name, d.{self.DATE} AS posting_date, d.status, {due} AS required_by,
-				{extra}
-				MIN({self.REQUESTER}) AS person,
-				GROUP_CONCAT(DISTINCT NULLIF({self.PROJECT}, '') ORDER BY {self.PROJECT} SEPARATOR ', ') AS project,
-				{self._totals()}
-			{self._from()}
-			WHERE {where}
-			GROUP BY {", ".join(columns)}
-			ORDER BY d.{self.DATE} DESC, d.name DESC
-			LIMIT %(offset)s, %(limit)s
-			""",
-			params,
-			as_dict=True,
-		)
-		self._show_names(rows)
-		self._extend(rows)
-		return {"total": total, "rows": rows}
+		return {"total": self._count(where, params), "rows": self._document_rows(where, params, "LIMIT %(offset)s, %(limit)s")}
+
+	def export_words(self):
+		"""Words a tab adds to the name of its Excel file, after the period. By default none."""
+		return []
+
+	def export_range(self):
+		"""The words of the file name that say which dates the file covers. By default the period."""
+		return [self.filters.from_date, "to", self.filters.to_date]
+
+	def all_rows(self, status=None, project=None, search=None):
+		"""Every document the list holds for these filters, for the Excel file. Refuses a list that is too long."""
+		where, params = self._where()
+		where += self._drill(params, status, project, search)
+		total = self._count(where, params)
+		if total > MAX_EXPORT_ROWS:
+			frappe.throw(_("{0} documents match. An Excel file holds at most {1}. Choose a shorter period or a status.").format(total, MAX_EXPORT_ROWS))
+		return self._document_rows(where, params, "")
 
 	# ---- what the Needs Attention tab asks of a tab. `condition` and `since` are fixed SQL of this package, never user input.
 
@@ -195,6 +193,34 @@ class DocumentStats:
 		return [{**r, "label": names.get(r.key, r.key)} for r in rows]
 
 	# ---- the query pieces
+
+	def _count(self, where, params):
+		return frappe.db.sql(f"SELECT COUNT(DISTINCT d.name) {self._from()} WHERE {where}", params)[0][0]
+
+	def _document_rows(self, where, params, page):
+		"""One row per document, newest first. `page` is a LIMIT clause, or empty for every row."""
+		columns = ["d.name", f"d.{self.DATE}", "d.status", *([f"d.{self.DUE}"] if self.DUE else []), *self.ROW_COLUMNS]
+		extra = "".join(f"{c}, " for c in self.ROW_COLUMNS) + "".join(f"{sql} AS {name}, " for name, sql in self.ROW_EXTRA.items())
+		due = f"d.{self.DUE}" if self.DUE else "NULL"
+		rows = frappe.db.sql(
+			f"""
+			SELECT d.name, d.{self.DATE} AS posting_date, d.status, {due} AS required_by,
+				{extra}
+				MIN({self.REQUESTER}) AS person,
+				GROUP_CONCAT(DISTINCT NULLIF({self.PROJECT}, '') ORDER BY {self.PROJECT} SEPARATOR ', ') AS project,
+				{self._totals()}
+			{self._from()}
+			WHERE {where}
+			GROUP BY {", ".join(columns)}
+			ORDER BY d.{self.DATE} DESC, d.name DESC
+			{page}
+			""",
+			params,
+			as_dict=True,
+		)
+		self._show_names(rows)
+		self._extend(rows)
+		return rows
 
 	def _from(self):
 		return f"""

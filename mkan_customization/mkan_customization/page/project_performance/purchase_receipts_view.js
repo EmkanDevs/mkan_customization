@@ -10,7 +10,11 @@ class PpdPurchaseReceipts extends PpdDocumentView {
 			note: "Purchase Receipts that are not cancelled, counted by their posting date, drafts included. Return receipts are left out. Quantities are the accepted quantity in stock units. The MR Requester filter matches the person who raised the Material Request a receipt line is linked to, so a receipt with no request is left out when a requester is chosen.",
 			dashboard: "get_purchase_receipts",
 			rows: "get_purchase_receipt_rows",
+			export: "export_purchase_receipts",
 			measures: [["docs", "Purchase Receipts", "count"], ["qty", "Received Qty", "count"], ["amount", "Amount", "money"]],
+			// The statuses of a receipt that is not cancelled, in the order it goes through them. Return receipts are not listed
+			// (see purchase_receipts.py), but a receipt that has a return against it shows as "Return Issued".
+			statuses: ["Draft", "To Bill", "Partly Billed", "Completed", "Closed", "Return Issued"],
 		};
 	}
 

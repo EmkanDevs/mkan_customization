@@ -1,4 +1,4 @@
-// The Project Financial Summary block of the Needs Attention tab: one row per project, against its budget.
+// The Project Financial Summary block of the Performance Report tab: one row per project, against its budget.
 // The figures come from the standard Project Financial Summary page, and a click on a project opens its budget detail.
 
 const PPD_FINANCE_NOTE = "One row per project with a request, order or receipt in the period. Budget and expense are project-to-date, like the Project Financial Summary page, so the period only picks the projects. Click a project for its budget detail.";

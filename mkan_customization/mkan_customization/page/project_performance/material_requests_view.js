@@ -2,9 +2,26 @@
 
 const PPD_AMOUNT_HINT = "Amount is the rate on the request lines times the quantity. A line with no rate counts as zero, so the amount can be lower than the real value.";
 
+// The "Purpose" of a request is its type. The cards and charts count Purchase requests, and so does the list until the
+// Purpose box in its header is changed. The box narrows the list and the Excel file, like the status box beside it.
+const PPD_DEFAULT_PURPOSE = "Purchase";
+const PPD_PURPOSES = [
+	["Purchase", "Purpose: Purchase"], ["Material Issue", "Purpose: Material Issue"], ["Material Transfer", "Purpose: Material Transfer"], ["All", "All Purposes"],
+];
+// The statuses a request of each purpose goes through. The Status column shows the names ERPNext gives them.
+const PPD_MR_STATUSES = {
+	Purchase: ["Draft", "Pending", "Partially Ordered", "Ordered", "Partially Received", "Received", "Stopped"],
+	"Material Issue": ["Draft", "Pending", "Partially Ordered", "Issued", "Stopped"],
+	"Material Transfer": ["Draft", "Pending", "Partially Ordered", "Partially Received", "Transferred", "Received", "Stopped"],
+	All: ["Draft", "Pending", "Partially Ordered", "Ordered", "Partially Received", "Received", "Issued", "Transferred", "Stopped"],
+};
+
 class PpdMaterialRequests extends PpdDocumentView {
 	constructor(args) {
 		super(args);
+		this.purpose = PPD_DEFAULT_PURPOSE;
+		this.table.$root.find(".kpi-box-title").after(`<div class="pu-note text-muted ppd-list-note"></div>`);
+		this.$root.on("change", ".ppd-purpose-filter", (e) => this.set_purpose(e.target.value));
 		this.suppliers = new PpdRequestSuppliers({ call: this.call });
 		this.$root.on("click", ".ppd-open-suppliers", (e) => this.suppliers.open($(e.currentTarget).attr("data-request")));
 	}
@@ -12,11 +29,56 @@ class PpdMaterialRequests extends PpdDocumentView {
 	spec() {
 		return {
 			title: "Material Requests",
-			note: "Purchase Material Requests that are not cancelled, counted by their request date. Quantities are in stock units. A request with lines in two projects counts once in each project. The list shows the orders raised for each request, the share of it received, and whether those orders are invoiced. Click the suppliers of a request to see each supplier's orders, quantities and what is still pending.",
+			note: "Purchase Material Requests that are not cancelled, counted by their request date. Quantities are in stock units. A request with lines in two projects counts once in each project. The cards, charts and project table count Purchase requests. The list can also show Material Issue and Material Transfer requests: choose a Purpose above the list. The list shows the orders raised for each request, the share of it received, and whether those orders are invoiced. Click the suppliers of a request to see each supplier's orders, quantities and what is still pending.",
 			dashboard: "get_material_requests",
 			rows: "get_material_request_rows",
+			export: "export_material_requests",
 			measures: [["docs", "Material Requests", "count"], ["qty", "Requested Qty", "count"], ["amount", "Amount", "money"]],
+			// The statuses a Purchase request goes through, in order. "Received" is the finished one.
+			statuses: ["Draft", "Pending", "Partially Ordered", "Ordered", "Partially Received", "Received", "Stopped"],
 		};
+	}
+
+	// ---- the Purpose box in the header of the list, beside the status box
+
+	filter_boxes() {
+		return this.purpose_box() + super.filter_boxes();
+	}
+
+	purpose_box() {
+		const options = PPD_PURPOSES
+			.map(([value, label]) => `<option value="${PpdUi.esc(value)}" ${value === this.purpose ? "selected" : ""}>${PpdUi.esc(__(label))}</option>`)
+			.join("");
+		const active = this.purpose === PPD_DEFAULT_PURPOSE ? "" : "ppd-filter-active";
+		return `<select class="form-control ppd-purpose-filter ${active}" aria-label="${__("Purpose")}">${options}</select>`;
+	}
+
+	set_purpose(purpose) {
+		this.purpose = purpose;
+		delete this.state.status; // the statuses differ from one purpose to the next
+		this.refresh_table();
+	}
+
+	// A number of the Performance Report counts Purchase requests, so a click from there must open that list.
+	// The box is drawn again when the tab loads.
+	reset_purpose() {
+		this.purpose = PPD_DEFAULT_PURPOSE;
+	}
+
+	show_actions() {
+		super.show_actions();
+		// What the list holds is not what the cards count, so say so right above it.
+		const note = this.purpose === PPD_DEFAULT_PURPOSE ? "" :
+			__("The cards and charts above count Purchase requests only. Ordered Qty of a Material Issue or Material Transfer request is the quantity already issued or transferred, and it has no purchase orders, suppliers or invoices.");
+		this.$root.find(".ppd-list-note").text(note).toggle(!!note);
+	}
+
+	extra_args() {
+		return { purpose: this.purpose };
+	}
+
+	status_list() {
+		return PPD_MR_STATUSES[this.purpose] || PPD_MR_STATUSES.All;
 	}
 
 	// Requests, requested, ordered and received quantity, and the amount. The arrows compare with the days just before.
@@ -45,9 +107,12 @@ class PpdMaterialRequests extends PpdDocumentView {
 
 	columns() {
 		const view = PpdDocumentView;
+		// Only a Purchase request is bought, so only it has orders, suppliers and invoices. The others show a dash.
+		const bought = (cell) => (r) => (r.material_request_type === "Purchase" ? cell(r) : view.text(""));
 		return [
 			{ label: "Material Request", nowrap: true, cell: (r) => view.open_link("Material Request", r.name) },
 			{ label: "Date", nowrap: true, cell: (r) => PpdUi.date(r.posting_date) },
+			{ label: "Purpose", nowrap: true, cell: (r) => view.text(__(r.material_request_type)) },
 			{ label: "Requester", cell: (r) => PpdUi.person(r.requester) },
 			// One line: with the order and invoice columns the list scrolls sideways, and a wrapped name made rows three lines tall.
 			{ label: "Project", nowrap: true, cell: (r) => view.text(r.project_name) },
@@ -55,10 +120,10 @@ class PpdMaterialRequests extends PpdDocumentView {
 			{ label: "Requested Qty", num: true, cell: (r) => PpdUi.number(r.qty) },
 			{ label: "Ordered Qty", num: true, cell: (r) => PpdUi.number(r.ordered) },
 			{ label: "Received Qty", num: true, cell: (r) => PpdUi.number(r.received) },
-			{ label: "% Received", num: true, cell: (r) => `${r.received_pct}%` },
-			{ label: "Purchase Orders", nowrap: true, cell: (r) => PpdMaterialRequests.orders(r.orders) },
-			{ label: "Suppliers", nowrap: true, cell: (r) => PpdMaterialRequests.suppliers(r) },
-			{ label: "Invoiced", nowrap: true, cell: (r) => PpdMaterialRequests.invoiced(r.invoiced) },
+			{ label: "% Received", num: true, cell: bought((r) => `${r.received_pct}%`) },
+			{ label: "Purchase Orders", nowrap: true, cell: bought((r) => PpdMaterialRequests.orders(r.orders)) },
+			{ label: "Suppliers", nowrap: true, cell: bought((r) => PpdMaterialRequests.suppliers(r)) },
+			{ label: "Invoiced", nowrap: true, cell: bought((r) => PpdMaterialRequests.invoiced(r.invoiced)) },
 			{ label: "Amount", num: true, cell: (r) => PpdUi.money(r.amount) },
 			{ label: "Required By", nowrap: true, cell: (r) => PpdUi.date(r.required_by) },
 		];

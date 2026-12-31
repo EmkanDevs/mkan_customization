@@ -10,7 +10,7 @@ import frappe
 from frappe.utils import add_months, getdate
 
 from mkan_customization.mkan_customization.page.project_performance.material_requests import MaterialRequests
-from mkan_customization.mkan_customization.page.project_performance.purchase_orders import PurchaseOrders
+from mkan_customization.mkan_customization.page.project_performance.purchase_orders import LATE_ORDER, PurchaseOrders
 from mkan_customization.mkan_customization.page.project_performance.purchase_receipts import PurchaseReceipts
 
 WAIT_DAYS = 3
@@ -18,7 +18,6 @@ TOP_SUPPLIERS = 10
 MAX_ROWS = 100
 OLD_DATE = f"d.transaction_date < DATE_SUB(CURDATE(), INTERVAL {WAIT_DAYS} DAY)"
 OLD_DRAFT = f"d.docstatus = 0 AND d.creation < DATE_SUB(NOW(), INTERVAL {WAIT_DAYS} DAY)"
-FINISHED_ORDER = "('Closed', 'Completed', 'Cancelled', 'On Hold', 'Delivered')"
 
 # A request is late line by line: the line is past its Required By date (the document's date when the line has none)
 # and is not fully received. A stopped request is on hold on purpose, so it is never late.
@@ -34,8 +33,7 @@ KINDS = [
 	Kind("mr_late", "mr", "Late Requests", "A line is past its required date and not fully received", "red",
 		LATE_REQUEST, "COALESCE(i.schedule_date, d.schedule_date)", "amount", True),
 	Kind("po_late", "po", "Late Purchase Orders", "Past the required date and not fully received", "red",
-		f"d.docstatus = 1 AND d.schedule_date < CURDATE() AND d.per_received < 100 AND d.status NOT IN {FINISHED_ORDER}",
-		"d.schedule_date", "amount", True),
+		LATE_ORDER, "d.schedule_date", "amount", True),
 	Kind("pr_unbilled", "pr", "Receipts Not Yet Billed", "Submitted, no invoice covers them yet", "purple",
 		"d.docstatus = 1 AND d.status IN ('To Bill', 'Partly Billed')", "d.posting_date", "unbilled"),
 	Kind("mr_draft", "mr", "Draft Requests", f"Draft for over {WAIT_DAYS} days", "amber", OLD_DRAFT, "d.creation", "amount"),

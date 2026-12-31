@@ -69,16 +69,19 @@ class PpdUi {
 	}
 
 	// Feather icons, drawn inline so nothing is downloaded.
-	static icon(kind) {
+	static icon(kind, size = 18) {
 		const paths = {
+			download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>',
 			doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line>',
 			check: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
 			clock: '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>',
 			alert: '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>',
 			money: '<line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>',
+			flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line>',
+			external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line>',
 			box: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line>',
 		};
-		return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+		return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
 			stroke-linecap="round" stroke-linejoin="round">${paths[kind]}</svg>`;
 	}
 
@@ -128,6 +131,12 @@ class PpdUi {
 		if (!body.length) return PpdUi.empty();
 		const th = head.map(([label, num, hint]) => `<th class="${num ? "num" : ""}">${PpdUi.esc(__(label))}${PpdUi.hint(hint)}</th>`).join("");
 		return `<table class="kpi-table"><thead><tr>${th}</tr></thead><tbody>${body.join("")}</tbody></table>`;
+	}
+
+	// A progress bar with no number, like the percent columns of the desk list. The value is in the tooltip.
+	static progress(percent, label) {
+		const value = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+		return `<span class="ppd-progress" role="progressbar" aria-label="${this.esc(__(label))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${value}" title="${this.esc(__(label))}: ${value}%"><span class="ppd-progress-fill" style="width:${value}%"></span></span>`;
 	}
 
 	// Green for done, amber for waiting, red for stopped or problem. Anything unknown stays neutral.

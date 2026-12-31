@@ -7,6 +7,7 @@ try {
 {% include "mkan_customization/mkan_customization/page/project_performance/filters.js" %}
 {% include "mkan_customization/mkan_customization/page/project_performance/sticky.js" %}
 {% include "mkan_customization/mkan_customization/page/project_performance/paged_table.js" %}
+{% include "mkan_customization/mkan_customization/page/project_performance/excel_download.js" %}
 {% include "mkan_customization/mkan_customization/page/project_performance/charts.js" %}
 {% include "mkan_customization/mkan_customization/page/project_performance/document_view.js" %}
 {% include "mkan_customization/mkan_customization/page/project_performance/request_suppliers_view.js" %}
@@ -76,11 +77,13 @@ class PpdPage {
 			if (!quiet) this.busy(1);
 			return frappe.xcall(PPD_API + method, { filters: this.filters.get_values(), ...args }).finally(() => quiet || this.busy(-1));
 		};
+		// The Excel file is built from the same page filters as the numbers on screen.
+		const download = (method, args) => PpdDownload.post(PPD_API + method, { filters: this.filters.get_values(), ...args });
 		const pane = (key) => this.$body.find(`.kpi-tab-${key}`);
 		this.views = {
-			material_requests: new PpdMaterialRequests({ parent: pane("material_requests"), call }),
-			purchase_orders: new PpdPurchaseOrders({ parent: pane("purchase_orders"), call }),
-			purchase_receipts: new PpdPurchaseReceipts({ parent: pane("purchase_receipts"), call }),
+			material_requests: new PpdMaterialRequests({ parent: pane("material_requests"), call, download }),
+			purchase_orders: new PpdPurchaseOrders({ parent: pane("purchase_orders"), call, download }),
+			purchase_receipts: new PpdPurchaseReceipts({ parent: pane("purchase_receipts"), call, download }),
 			attention: new PpdAttention({ parent: pane("attention"), call }),
 			performance: new PpdPerformance({
 				parent: pane("performance"),
@@ -159,6 +162,7 @@ class PpdPage {
 	open_requests(user, status) {
 		this.filters.set_requester(user).then(() => {
 			this.loaded = {};
+			this.views.material_requests.reset_purpose();
 			this.show_tab("material_requests");
 			this.views.material_requests.apply(status ? { status } : {}, true);
 		});
