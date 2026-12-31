@@ -3,12 +3,12 @@ from frappe import _
 
 
 def execute(filters=None):
-    columns = get_columns()
     data = get_data(filters)
+    columns = get_columns(get_tag_column_width(data))
     return columns, data
 
 
-def get_columns():
+def get_columns(tag_width=140):
     return [
         {
             "label": _("Employee Number"),
@@ -71,7 +71,7 @@ def get_columns():
             "label": _("Tag Number"),
             "fieldname": "tag_number",
             "fieldtype": "Data",
-            "width": 140
+            "width": tag_width
         },
         {
             "label": _("Balance Qty"),
@@ -140,6 +140,7 @@ def get_data(filters):
     """, filters, as_dict=1)
 
     balance_map = {}
+    tag_balance_map = {}
 
     for row in records:
 
@@ -200,9 +201,17 @@ def get_data(filters):
             elif row.transaction_type == "Return":
                 balance_map[key]["balance_qty"] -= (row.quantity or 0)
 
+            add_tag_balance(tag_balance_map, key, row)
+
     final_data = []
 
-    for value in balance_map.values():
+    for key, value in balance_map.items():
+
+        # Stock rows are grouped without tag, so collect the tags of the group
+        if value["stock_asset"] == "Stock":
+            value["tag_number"] = get_tag_numbers(
+                tag_balance_map.get(key, {}), value["balance_qty"]
+            )
 
         # Show only items currently with employee
         if filters.get("with_employee"):
@@ -215,3 +224,29 @@ def get_data(filters):
             final_data.append(value)
 
     return final_data
+
+
+def add_tag_balance(tag_balance_map, key, row):
+    # Net quantity per tag, so a returned tag can be left out of the list
+    if not row.tag_number:
+        return
+
+    tag_balance = tag_balance_map.setdefault(key, {})
+    tag_balance.setdefault(row.tag_number, 0)
+
+    if row.transaction_type == "Issue / Receiving":
+        tag_balance[row.tag_number] += (row.quantity or 0)
+    elif row.transaction_type == "Return":
+        tag_balance[row.tag_number] -= (row.quantity or 0)
+
+
+def get_tag_column_width(data):
+    # Grow the column with the longest tag list; the cap keeps the table usable
+    longest = max((len(row["tag_number"] or "") for row in data), default=0)
+    return min(max(140, longest * 9 + 24), 500)
+
+
+def get_tag_numbers(tag_balance, balance_qty):
+    # Tags still with the employee. With nothing left (All Balances view), show every tag seen
+    with_employee = [tag for tag, qty in tag_balance.items() if qty > 0]
+    return ", ".join(with_employee if balance_qty > 0 else tag_balance)

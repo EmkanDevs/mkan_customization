@@ -3,6 +3,17 @@
 
 frappe.query_reports["Equipment Custody Balance"] = {
 
+    // Tags are typed text and the table shows cells as HTML, so escape them.
+    // Hover shows every tag when the list is longer than the column
+    formatter(value, row, column, data, default_formatter) {
+        if (column.fieldname === "tag_number" && data && data.tag_number) {
+            const tags = frappe.utils.escape_html(data.tag_number);
+            return `<span title="${tags}">${tags}</span>`;
+        }
+
+        return default_formatter(value, row, column, data);
+    },
+
     filters: [
 
         {
