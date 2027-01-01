@@ -91,11 +91,11 @@ class PurchaseOrders(DocumentStats):
 			return ["due", str(start), "to", str(end)]
 		return ["due from", str(start)] if start else ["due until", str(end)]
 
-	def _drill(self, params, status, project, search):
+	def _drill(self, params, status, project):
 		"""Overdue is a rule, not a status. It replaces the status condition, so an order cannot be both a status and overdue."""
 		if status != OVERDUE:
-			return super()._drill(params, status, project, search)
-		return f" AND {LATE_ORDER}" + super()._drill(params, None, project, search)
+			return super()._drill(params, status, project)
+		return f" AND {LATE_ORDER}" + super()._drill(params, None, project)
 
 	def export_columns(self):
 		"""The columns of the list on screen, in the same order."""

@@ -26,7 +26,8 @@ def resolve(filters=None):
 	An empty list means the caller may see no project at all.
 	"""
 	check_page_access(PAGE)
-	frappe.has_permission("Project", "read", throw=True)
+	# A Project shared with the user must not open the page: with no role that reads Project, nothing would limit them.
+	frappe.has_permission("Project", "read", throw=True, ignore_share_permissions=True)
 	filters = _parse(filters)
 	_set_date_range(filters)
 	projects = allowed_projects()

@@ -51,7 +51,8 @@ class DocumentStats:
 	def rows(self, status=None, project=None, search=None, limit=10, offset=0):
 		"""One page of documents with the numbers of their lines that are in scope."""
 		where, params = self._where()
-		where += self._drill(params, status, project, search)
+		where += self._drill(params, status, project)
+		where = self._searched(where, params, search)
 		params.update({"limit": min(max(int(limit), 1), MAX_ROWS), "offset": max(int(offset), 0)})
 		return {"total": self._count(where, params), "rows": self._document_rows(where, params, "LIMIT %(offset)s, %(limit)s")}
 
@@ -66,7 +67,8 @@ class DocumentStats:
 	def all_rows(self, status=None, project=None, search=None):
 		"""Every document the list holds for these filters, for the Excel file. Refuses a list that is too long."""
 		where, params = self._where()
-		where += self._drill(params, status, project, search)
+		where += self._drill(params, status, project)
+		where = self._searched(where, params, search)
 		total = self._count(where, params)
 		if total > MAX_EXPORT_ROWS:
 			frappe.throw(_("{0} documents match. An Excel file holds at most {1}. Choose a shorter period or a status.").format(total, MAX_EXPORT_ROWS))
@@ -94,7 +96,7 @@ class DocumentStats:
 		`since` may look at the lines (a line's required date), so it is aggregated: the earliest one wins.
 		`progress` adds the share received of the lines the condition keeps, for the kinds that are about delivery."""
 		where, params = self._where(period=False)
-		where += f" AND ({condition})" + self._drill(params, None, None, search)
+		where = self._searched(f"{where} AND ({condition})", params, search)
 		sql = f"""
 			SELECT '{kind}' AS kind, '{self.HEADER}' AS doctype, d.name, {self.PARTY} AS party,
 				MIN({self.REQUESTER}) AS person,
@@ -263,8 +265,18 @@ class DocumentStats:
 			params["item_groups"] = tuple(f.item_groups)
 		return clauses
 
-	def _drill(self, params, status, project, search):
-		"""Extra conditions from a click on a status or a project, and from the search box. They only narrow."""
+	def _searched(self, where, params, search):
+		"""`where` narrowed to the documents the search box finds. One matching line finds its document, and the
+		document's other lines still count in its numbers."""
+		text = (search or "").strip()
+		if not text:
+			return where
+		params["like"] = f"%{text}%"
+		matches = " OR ".join(self._search_terms())
+		return f"{where} AND d.name IN (SELECT d.name {self._from()} WHERE {where} AND ({matches}))"
+
+	def _drill(self, params, status, project):
+		"""Extra conditions from a click on a status or a project. They only narrow."""
 		extra = ""
 		if status:
 			extra += " AND COALESCE(NULLIF(d.status, ''), 'Draft') = %(status)s"
@@ -274,10 +286,6 @@ class DocumentStats:
 		elif project:
 			extra += f" AND {self.PROJECT} = %(project)s"
 			params["project"] = project
-		text = (search or "").strip()
-		if text:
-			params["like"] = f"%{text}%"
-			extra += " AND (" + " OR ".join(self._search_terms()) + ")"
 		return extra
 
 	def _search_terms(self):

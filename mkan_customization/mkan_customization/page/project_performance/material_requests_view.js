@@ -73,6 +73,14 @@ class PpdMaterialRequests extends PpdDocumentView {
 		this.$root.find(".ppd-list-note").text(note).toggle(!!note);
 	}
 
+	// The numbers of the cards, charts and project table count Purchase requests, so a click on one lists those.
+	apply(drill, scroll = false) {
+		// A status picked for another purpose does not exist for Purchase requests.
+		if (this.purpose !== PPD_DEFAULT_PURPOSE) delete this.state.status;
+		this.reset_purpose();
+		super.apply(drill, scroll);
+	}
+
 	extra_args() {
 		return { purpose: this.purpose };
 	}

@@ -27,6 +27,11 @@ ALL_PURPOSES = "All"
 PURPOSES = (PURCHASE, "Material Issue", "Material Transfer")
 
 
+# The amounts of an order line that the Invoiced share compares. Orders can be in different currencies.
+ORDER_AMOUNTS = """oi.base_amount AS amount,
+	oi.billed_amt * IF(o.conversion_rate = 0, 1, o.conversion_rate) AS billed_amt"""
+
+
 class MaterialRequests(DocumentStats):
 	TITLE = "Material Requests"
 	HEADER = "Material Request"
@@ -97,7 +102,7 @@ class MaterialRequests(DocumentStats):
 		params["names"] = tuple(names)
 		found = frappe.db.sql(
 			f"""
-			SELECT d.name AS request, o.name AS po, o.docstatus, oi.amount, oi.billed_amt, {ORDER_COLUMNS}
+			SELECT d.name AS request, o.name AS po, o.docstatus, {ORDER_AMOUNTS}, {ORDER_COLUMNS}
 			{self._from()}
 			INNER JOIN `tabPurchase Order Item` oi ON oi.material_request_item = i.name
 			INNER JOIN `tabPurchase Order` o ON o.name = oi.parent AND o.docstatus < 2
