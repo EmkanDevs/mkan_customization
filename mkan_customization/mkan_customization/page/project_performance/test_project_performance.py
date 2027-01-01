@@ -16,6 +16,8 @@ from mkan_customization.mkan_customization.page.project_performance.material_req
 	MaterialRequests,
 	_invoicing,
 )
+from mkan_customization.mkan_customization.page.project_performance.purchase_orders import PurchaseOrders
+from mkan_customization.mkan_customization.page.project_performance.purchase_receipts import PurchaseReceipts
 
 
 class TestProjectPerformanceAccess(FrappeTestCase):
@@ -37,12 +39,28 @@ class TestProjectPerformanceAccess(FrappeTestCase):
 			self.assertRaises(frappe.PermissionError, scope.resolve, {"project": "OTHER"})
 
 
+	def test_lists_and_excel_rows_stay_in_the_users_projects(self):
+		year = {"from_date": "2026-01-01", "to_date": "2026-12-31"}
+		with patch.object(scope, "check_page_access"), patch.object(scope, "allowed_projects", return_value=["NO-SUCH"]):
+			for tab in (MaterialRequests(year), PurchaseOrders(year), PurchaseReceipts(year)):
+				self.assertEqual(tab.rows()["total"], 0)
+				self.assertEqual(tab.all_rows(), [])
+
+	def test_unknown_purpose_is_refused(self):
+		self.assertRaises(frappe.ValidationError, MaterialRequests, {}, "Nonsense")
+
+	def test_required_by_filter_narrows_the_orders(self):
+		year = {"from_date": "2026-01-01", "to_date": "2026-12-31"}
+		self.assertEqual(PurchaseOrders(year, "2099-01-01", None).rows()["total"], 0)
+
+
 class TestProjectPerformanceFigures(FrappeTestCase):
-	def test_search_finds_a_request_and_counts_all_its_lines(self):
-		# A made-up request with one line in each of two projects. CTEs of the same names stand in for the tables.
+	def search_quantity(self, where, text):
+		"""The quantity a search finds in a made-up request with one line in each of two projects.
+		CTEs of the same names stand in for the tables."""
 		requests = MaterialRequests.__new__(MaterialRequests)  # the query pieces need no filters
 		params = {}
-		where = requests._searched("d.name = 'REQUEST'", params, "Alpha")
+		where = requests._searched(where, params, text)
 		query = f"""WITH `tabMaterial Request` AS (SELECT 'REQUEST' AS name, 'nobody' AS owner),
 			`tabMaterial Request Item` AS (
 				SELECT 'REQUEST' AS parent, 'P1' AS project, 'Pipe' AS item_name, 'A' AS item_code, 1 AS stock_qty
@@ -50,7 +68,16 @@ class TestProjectPerformanceFigures(FrappeTestCase):
 			`tabProject` AS (SELECT 'P1' AS name, 'Alpha' AS project_name UNION ALL SELECT 'P2', 'Beta'),
 			`tabUser` AS (SELECT 'nobody' AS name, 'Nobody' AS full_name)
 			SELECT SUM(i.stock_qty) {requests._from()} WHERE {where}"""
-		self.assertEqual(flt(frappe.db.sql(query, params)[0][0]), 3)
+		return flt(frappe.db.sql(query, params)[0][0])
+
+	def test_search_finds_a_request_and_counts_all_its_lines(self):
+		self.assertEqual(self.search_quantity("d.name = 'REQUEST'", "Alpha"), 3)
+
+	def test_search_does_not_find_a_request_by_a_hidden_line(self):
+		# Only project P1 may be seen: the item of the P2 line must not find the request.
+		where = "d.name = 'REQUEST' AND i.project = 'P1'"
+		self.assertEqual(self.search_quantity(where, "Bolt"), 0)
+		self.assertEqual(self.search_quantity(where, "Pipe"), 1)
 
 	def test_order_amounts_are_in_company_currency(self):
 		query = f"""SELECT {ORDER_AMOUNTS} FROM (SELECT 4 AS conversion_rate) o

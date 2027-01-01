@@ -294,8 +294,9 @@ class DocumentStats:
 			f"{self.REQUESTER} LIKE %(like)s",
 			f"EXISTS (SELECT 1 FROM `tabUser` u WHERE u.name = {self.REQUESTER} AND u.full_name LIKE %(like)s)",
 			f"EXISTS (SELECT 1 FROM `tabProject` p WHERE p.name = {self.PROJECT} AND p.project_name LIKE %(like)s)",
-			f"""EXISTS (SELECT 1 FROM `tab{self.ITEM}` x WHERE x.parent = d.name
-				AND (x.item_name LIKE %(like)s OR x.item_code LIKE %(like)s))""",
+			# The line itself, so that the project rule of the search applies to it.
+			"i.item_name LIKE %(like)s",
+			"i.item_code LIKE %(like)s",
 			*self.SEARCH,
 		]
 

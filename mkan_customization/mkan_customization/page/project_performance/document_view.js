@@ -98,7 +98,7 @@ class PpdDocumentView {
 		return `<a href="${frappe.utils.get_form_link(doctype, name)}" target="_blank" rel="noopener"><b>${PpdDocumentView.breakable(name)}</b></a>`;
 	}
 
-	// An amended document is "PUR-ORD-2025-00394-2". In a cell that may wrap, it can break before the "-2", so the column
+	// An amended document is "PUR-ORD-YYYY-NNNNN-2". In a cell that may wrap, it can break before the "-2", so the column
 	// is as wide as a plain number. The plain part stays on one line. A cell with nowrap ignores the break.
 	static breakable(name) {
 		const [, base, amendment] = name.match(/^(.+-\d{4}-\d+)(-\d+)$/) || [null, name, ""];
@@ -109,7 +109,7 @@ class PpdDocumentView {
 		return value ? PpdDocumentView.softwrap(value) : `<span class="text-muted">-</span>`;
 	}
 
-	// A name such as "FLOORING&FURNITURE" has no space, so it would hold its column wide. It may break after & / _ , or a dot.
+	// A name such as "PIPES&FITTINGS" has no space, so it would hold its column wide. It may break after & / _ , or a dot.
 	static softwrap(value) {
 		return String(value).replace(/([&/_,.])(?=\S)/g, "$1\u200b").split("\u200b").map((part) => PpdUi.esc(part)).join("<wbr>");
 	}

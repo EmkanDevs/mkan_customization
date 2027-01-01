@@ -141,7 +141,7 @@ class PpdProjectDetail {
 		return `/app/project-financial-summary?project=${encodeURIComponent(d.project.name)}`;
 	}
 
-	// Ali did not see the link as a grey line at the bottom (Meet-21112), so it is a solid button at the top of the dialog.
+	// The client did not see the link as a grey line at the bottom (Meet-21112), so it is a solid button at the top of the dialog.
 	// The line at the bottom stays, in the same blue. Only users who may open the page get either.
 	full_button(d) {
 		if (!d.full_summary) return "";
