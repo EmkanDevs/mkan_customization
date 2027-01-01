@@ -16,7 +16,7 @@ from mkan_customization.mkan_customization.page.project_performance.material_req
 	MaterialRequests,
 	_invoicing,
 )
-from mkan_customization.mkan_customization.page.project_performance.purchase_orders import PurchaseOrders
+from mkan_customization.mkan_customization.page.project_performance.purchase_orders import LATE_ORDER, PurchaseOrders
 from mkan_customization.mkan_customization.page.project_performance.purchase_receipts import PurchaseReceipts
 
 
@@ -78,6 +78,16 @@ class TestProjectPerformanceFigures(FrappeTestCase):
 		where = "d.name = 'REQUEST' AND i.project = 'P1'"
 		self.assertEqual(self.search_quantity(where, "Bolt"), 0)
 		self.assertEqual(self.search_quantity(where, "Pipe"), 1)
+
+	def test_only_a_placed_unfinished_order_past_its_date_is_late(self):
+		def late(docstatus=1, date="2000-01-01", received=50, status="To Receive"):
+			query = f"""SELECT {LATE_ORDER} FROM (SELECT %s AS docstatus, %s AS schedule_date, %s AS per_received,
+				%s AS status) d"""
+			return frappe.db.sql(query, (docstatus, date, received, status))[0][0]
+
+		self.assertTrue(late())
+		for not_late in ({"docstatus": 0}, {"date": "2999-01-01"}, {"received": 100}, {"status": "Closed"}):
+			self.assertFalse(late(**not_late), not_late)
 
 	def test_order_amounts_are_in_company_currency(self):
 		query = f"""SELECT {ORDER_AMOUNTS} FROM (SELECT 4 AS conversion_rate) o

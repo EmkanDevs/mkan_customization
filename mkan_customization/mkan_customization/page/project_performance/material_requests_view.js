@@ -11,7 +11,7 @@ const PPD_PURPOSES = [
 // The statuses a request of each purpose goes through. The Status column shows the names ERPNext gives them.
 const PPD_MR_STATUSES = {
 	Purchase: ["Draft", "Pending", "Partially Ordered", "Ordered", "Partially Received", "Received", "Stopped"],
-	"Material Issue": ["Draft", "Pending", "Partially Ordered", "Issued", "Stopped"],
+	"Material Issue": ["Draft", "Pending", "Partially Ordered", "Issued", "Received", "Stopped"],
 	"Material Transfer": ["Draft", "Pending", "Partially Ordered", "Partially Received", "Transferred", "Received", "Stopped"],
 	All: ["Draft", "Pending", "Partially Ordered", "Ordered", "Partially Received", "Received", "Issued", "Transferred", "Stopped"],
 };
@@ -79,6 +79,11 @@ class PpdMaterialRequests extends PpdDocumentView {
 		if (this.purpose !== PPD_DEFAULT_PURPOSE) delete this.state.status;
 		this.reset_purpose();
 		super.apply(drill, scroll);
+	}
+
+	// The first card means the Purchase list, so it is not lit while another purpose is listed.
+	shows(drill) {
+		return this.purpose === PPD_DEFAULT_PURPOSE && super.shows(drill);
 	}
 
 	extra_args() {
