@@ -11,6 +11,7 @@ try {
 {% include "mkan_customization/mkan_customization/page/project_performance/charts.js" %}
 {% include "mkan_customization/mkan_customization/page/project_performance/document_view.js" %}
 {% include "mkan_customization/mkan_customization/page/project_performance/request_suppliers_view.js" %}
+{% include "mkan_customization/mkan_customization/page/project_performance/supplier_pending_view.js" %}
 {% include "mkan_customization/mkan_customization/page/project_performance/material_requests_view.js" %}
 {% include "mkan_customization/mkan_customization/page/project_performance/purchase_orders_view.js" %}
 {% include "mkan_customization/mkan_customization/page/project_performance/purchase_receipts_view.js" %}

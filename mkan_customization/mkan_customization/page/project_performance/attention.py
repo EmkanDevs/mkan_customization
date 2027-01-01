@@ -11,7 +11,7 @@ from frappe.utils import add_months, getdate
 
 from mkan_customization.mkan_customization.page.project_performance.material_requests import MaterialRequests
 from mkan_customization.mkan_customization.page.project_performance.purchase_orders import LATE_ORDER, PurchaseOrders
-from mkan_customization.mkan_customization.page.project_performance.purchase_receipts import PurchaseReceipts
+from mkan_customization.mkan_customization.page.project_performance.purchase_receipts import LINE_UNBILLED, PurchaseReceipts
 
 WAIT_DAYS = 3
 TOP_SUPPLIERS = 10
@@ -35,7 +35,9 @@ KINDS = [
 	Kind("po_late", "po", "Late Purchase Orders", "Past the required date and not fully received", "red",
 		LATE_ORDER, "d.schedule_date", "amount", True),
 	Kind("pr_unbilled", "pr", "Receipts Not Yet Billed", "Submitted, no invoice covers them yet", "purple",
-		"d.docstatus = 1 AND d.status IN ('To Bill', 'Partly Billed')", "d.posting_date", "unbilled"),
+		"d.docstatus = 1 AND d.status IN ('To Bill', 'Partly Billed') "
+		# A line with nothing left to bill does not keep its receipt waiting, though ERPNext may keep the receipt open.
+		f"AND (i.amount = 0 OR ROUND({LINE_UNBILLED}, 2) > 0)", "d.posting_date", "unbilled"),
 	Kind("mr_draft", "mr", "Draft Requests", f"Draft for over {WAIT_DAYS} days", "amber", OLD_DRAFT, "d.creation", "amount"),
 	Kind("po_draft", "po", "Draft Purchase Orders", f"Draft for over {WAIT_DAYS} days", "amber", OLD_DRAFT, "d.creation", "amount"),
 	Kind("pr_draft", "pr", "Draft Purchase Receipts", f"Draft for over {WAIT_DAYS} days", "amber", OLD_DRAFT, "d.creation", "amount"),

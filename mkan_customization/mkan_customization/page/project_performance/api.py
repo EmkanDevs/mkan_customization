@@ -15,6 +15,7 @@ from mkan_customization.mkan_customization.page.project_performance.project_deta
 from mkan_customization.mkan_customization.page.project_performance.purchase_orders import PurchaseOrders
 from mkan_customization.mkan_customization.page.project_performance.purchase_receipts import PurchaseReceipts
 from mkan_customization.mkan_customization.page.project_performance.request_suppliers import RequestSuppliers
+from mkan_customization.mkan_customization.page.project_performance.supplier_pending import SupplierPending
 
 
 @frappe.whitelist()
@@ -53,6 +54,12 @@ def export_material_requests(filters=None, status=None, project=None, search=Non
 def get_request_suppliers(filters=None, request=None):
 	"""One Material Request supplier by supplier: orders, quantities and what is pending."""
 	return RequestSuppliers(filters).report(request)
+
+
+@frappe.whitelist()
+def get_supplier_pending_rows(filters: str | dict | None = None, search: str | None = None, limit: int = 10, offset: int = 0):
+	"""What each supplier still has to deliver for the Purchase requests of these filters, one page of suppliers."""
+	return SupplierPending(filters).page(search, limit, offset)
 
 
 @frappe.whitelist()

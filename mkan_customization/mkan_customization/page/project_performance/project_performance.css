@@ -41,7 +41,8 @@ body[data-route="project-performance"] .ppd-due-clear { padding: 0 4px; font-siz
 body[data-route="project-performance"] .ppd-due-clear[hidden] { display: none; }
 body[data-route="project-performance"] .it-empty .ppd-due-clear { display: inline-block; margin-top: 8px; padding: 0; font-size: inherit; font-weight: 600; color: var(--it-blue); }
 /* A line of text inside the list box, under its title. */
-body[data-route="project-performance"] .ppd-list-note { margin: 0; padding: 8px 16px 0; }
+body[data-route="project-performance"] .ppd-list-note,
+body[data-route="project-performance"] .ppd-supplier-note { margin: 0; padding: 8px 16px 0; }
 /* A list with an Excel button: the actions area fills the rest of the title row, so the button can sit at the far right. */
 body[data-route="project-performance"] .it-actions:has(.ppd-download) { display: flex; align-items: center; flex: 1 1 auto; flex-wrap: wrap; gap: 8px; }
 /* The Excel button is a solid button, not a field: filled, white text, a shadow, and it lifts on hover.

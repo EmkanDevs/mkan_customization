@@ -10,6 +10,23 @@ from mkan_customization.mkan_customization.page.project_performance.documents im
 from mkan_customization.mkan_customization.page.project_performance.excel_export import Column
 
 
+# Accepted quantity of a receipt line that was sent back, in stock units. returned_qty counts rejected goods too, so a
+# line with rejected goods is read from its return lines, leaving out those taken from the rejected warehouse.
+LINE_RETURNED = """IF(i.rejected_qty > 0 AND i.returned_qty > 0,
+	(SELECT IFNULL(SUM(ABS(r.stock_qty)), 0) FROM `tabPurchase Receipt Item` r
+		INNER JOIN `tabPurchase Receipt` h ON h.name = r.parent
+		WHERE r.purchase_receipt_item = i.name AND h.docstatus = 1 AND h.is_return = 1
+			AND r.return_qty_from_rejected_warehouse = 0),
+	i.returned_qty)"""
+
+# What one receipt line still waits to be invoiced for, in company currency: the share of its net amount that is
+# neither sent back nor invoiced. The invoiced share compares billed_amt with amount, as ERPNext does, because the
+# net amount leaves out tax held in the rate.
+LINE_UNBILLED = f"""(i.base_net_amount * GREATEST(1
+	- IFNULL({LINE_RETURNED} / NULLIF(i.stock_qty, 0), 0)
+	- IFNULL(i.billed_amt / NULLIF(i.amount, 0), 0), 0))"""
+
+
 class PurchaseReceipts(DocumentStats):
 	TITLE = "Purchase Receipts"
 	HEADER = "Purchase Receipt"
@@ -24,9 +41,7 @@ class PurchaseReceipts(DocumentStats):
 		"qty": "SUM(i.stock_qty)",
 		"amount": "SUM(i.base_net_amount)",
 		"draft_amount": "SUM(IF(d.docstatus = 0, i.base_net_amount, 0))",
-		# What a submitted receipt still waits to be invoiced for. The billed amount is in the document currency.
-		"unbilled": """SUM(IF(d.docstatus = 1,
-			GREATEST(i.base_net_amount - i.billed_amt * IF(d.conversion_rate = 0, 1, d.conversion_rate), 0), 0))""",
+		"unbilled": f"SUM(IF(d.docstatus = 1 AND d.status NOT IN ('Closed', 'Return Issued'), {LINE_UNBILLED}, 0))",
 		"no_request": "SUM(IFNULL(i.material_request, '') = '')",
 	}
 	PARTY = "d.supplier_name"

@@ -4,7 +4,7 @@ const PPD_SPEND_NOTE = "What was ordered and received in the period, from submit
 const PPD_SPEND_HINTS = {
 	ordered: "The net amount of submitted Purchase Orders dated in the period.",
 	received: "The net amount of submitted Purchase Receipts posted in the period. Return receipts are left out.",
-	unbilled: "The part of those receipts that no Purchase Invoice covers yet.",
+	unbilled: "The part of those receipts that no Purchase Invoice covers yet. Returned goods and Closed receipts are not counted.",
 	drafts: "Purchase Orders and Purchase Receipts of the period that are still drafts.",
 };
 const PPD_MONTH_COLOURS = ["#2563eb", "#0d9488"];

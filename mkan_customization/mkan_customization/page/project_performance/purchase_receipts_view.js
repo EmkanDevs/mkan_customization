@@ -1,7 +1,7 @@
 // Purchase Receipts tab. The shape is in document_view.js.
 
 const PPD_PR_AMOUNT_HINT = "The net amount of the receipt lines in the company currency, before tax. Draft receipts are included.";
-const PPD_PR_UNBILLED_HINT = "The part of submitted receipts that no Purchase Invoice covers yet. Draft receipts are not counted.";
+const PPD_PR_UNBILLED_HINT = "The part of submitted receipts that no Purchase Invoice covers yet. Draft receipts, returned goods and Closed receipts are not counted.";
 
 class PpdPurchaseReceipts extends PpdDocumentView {
 	spec() {

@@ -35,6 +35,22 @@ def by_supplier(lines):
 	return sorted(rows, key=lambda r: (-r["pending"], r["supplier_name"].lower()))
 
 
+def across_requests(lines):
+	"""`by_supplier` over the lines of many requests, with the requests each supplier serves, its orders counted, and
+	the earliest due date of what it still owes."""
+	groups = defaultdict(list)
+	for line in lines:
+		groups[line.supplier].append(line)
+	rows = by_supplier(lines)
+	for row in rows:
+		group = groups[row["supplier"]]
+		due = [line.po_due for line in group if line.po_due and pending_qty(line)]
+		row["requests"] = len({line.request for line in group})
+		row["order_count"] = len(row["orders"])
+		row["due"] = str(min(due)) if due else None
+	return rows
+
+
 def pending_items(lines):
 	"""The lines a supplier still owes, the earliest due date first."""
 	rows = [

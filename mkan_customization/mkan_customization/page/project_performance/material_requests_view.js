@@ -23,6 +23,7 @@ class PpdMaterialRequests extends PpdDocumentView {
 		this.table.$root.find(".kpi-box-title").after(`<div class="pu-note text-muted ppd-list-note"></div>`);
 		this.$root.on("change", ".ppd-purpose-filter", (e) => this.set_purpose(e.target.value));
 		this.suppliers = new PpdRequestSuppliers({ call: this.call });
+		this.by_supplier = new PpdSupplierPending({ parent: this.$root, call: this.call });
 		this.$root.on("click", ".ppd-open-suppliers", (e) => this.suppliers.open($(e.currentTarget).attr("data-request")));
 	}
 
@@ -37,6 +38,11 @@ class PpdMaterialRequests extends PpdDocumentView {
 			// The statuses a Purchase request goes through, in order. "Received" is the finished one.
 			statuses: ["Draft", "Pending", "Partially Ordered", "Ordered", "Partially Received", "Received", "Stopped"],
 		};
+	}
+
+	load() {
+		super.load();
+		this.by_supplier.load();
 	}
 
 	// ---- the Purpose box in the header of the list, beside the status box
